@@ -179,7 +179,24 @@ function resolveTarget(raw, current) {
     return explicit;
 }
 
-function replacementFor(file, version) {
+function escapeRegExp(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function workspaceCrateNames() {
+    const manifest = readFileSync(resolve(root, "Cargo.toml"), "utf8");
+    const members = manifest.match(/^members\s*=\s*\[([\s\S]*?)\]/m)?.[1] ?? "";
+    return [...members.matchAll(/"([^"]+)"/g)].flatMap(([, member]) => {
+        const crate = readFileSync(resolve(root, member, "Cargo.toml"), "utf8");
+        if (!/^version\.workspace\s*=\s*true$/m.test(crate)) {
+            return [];
+        }
+        const name = crate.match(/^name\s*=\s*"([^"]+)"/m)?.[1];
+        return name ? [name] : [];
+    });
+}
+
+function replacementFor(file, version, crates) {
     switch (file) {
         case "package.json":
         case "crates/tauri/tauri.conf.json":
@@ -193,7 +210,11 @@ function replacementFor(file, version) {
             return [/^version = "[^"]+"/m, `version = "${version}"`];
         case "Cargo.lock":
             return [
-                /name = "(?:git|gitau)"\r?\nversion = "[^"]+"/g,
+                new RegExp(
+                    `name = "(?:${crates.map(escapeRegExp).join("|")})"` +
+                        `\\r?\\nversion = "[^"]+"`,
+                    "g"
+                ),
                 (match) =>
                     match.replace(
                         /version = "[^"]+"/,
@@ -253,12 +274,25 @@ const sources = new Map(
         readFileSync(resolve(root, file), "utf8"),
     ])
 );
+const crates = workspaceCrateNames();
 const replacements = new Map(
-    MANAGED_FILES.map((file) => [file, replacementFor(file, version)])
+    MANAGED_FILES.map((file) => [file, replacementFor(file, version, crates)])
 );
 for (const [file, source] of sources) {
     if (!replacements.get(file)[0].test(source)) {
         fail(`! ${file}: version not found.`);
+    }
+    if (file === "Cargo.lock") {
+        const missing = crates.filter(
+            (name) =>
+                !new RegExp(
+                    `^name = "${escapeRegExp(name)}"\\r?\\nversion = "[^"]+"`,
+                    "m"
+                ).test(source)
+        );
+        if (missing.length > 0) {
+            fail(`! ${file}: no entry for ${missing.join(", ")}.`);
+        }
     }
 }
 
