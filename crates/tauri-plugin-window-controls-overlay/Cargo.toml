@@ -12,7 +12,7 @@ links = "tauri-plugin-window-controls-overlay"
 # to 2.x. Tauri 3 renamed `js_init_script` to `initialization_script`; that is
 # the only source change.
 [dependencies]
-csscolorparser = "0.7"
+csscolorparser = "0.8"
 serde = { version = "1.0", features = ["derive"] }
 tauri.workspace = true
 thiserror.workspace = true

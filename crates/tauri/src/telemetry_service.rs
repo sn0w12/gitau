@@ -42,6 +42,9 @@ pub fn initialize(app_version: &str) {
 }
 
 async fn deliver(mut receiver: UnboundedReceiver<String>, endpoint: String) {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
     let client = reqwest::Client::new();
     while let Some(body) = receiver.recv().await {
         match client

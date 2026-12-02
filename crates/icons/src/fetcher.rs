@@ -18,11 +18,14 @@ pub struct HttpFetcher {
 
 impl HttpFetcher {
     pub fn new(timeout: Duration) -> Self {
+        if rustls::crypto::CryptoProvider::get_default().is_none() {
+            let _ = rustls::crypto::ring::default_provider().install_default();
+        }
         let client = reqwest::Client::builder()
             .timeout(timeout)
             .user_agent(concat!("gitau/", env!("CARGO_PKG_VERSION")))
             .build()
-            .expect("reqwest client builds with rustls-tls");
+            .expect("reqwest client builds with the ring provider");
         Self { client }
     }
 }

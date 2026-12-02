@@ -147,6 +147,7 @@ pub struct HttpTransport {
 
 impl HttpTransport {
     pub fn new(timeout: Duration) -> Self {
+        install_crypto_provider();
         Self {
             client: client(timeout, reqwest::redirect::Policy::default()),
             no_redirect: client(timeout, reqwest::redirect::Policy::none()),
@@ -220,13 +221,19 @@ fn network(error: reqwest::Error) -> ProviderError {
     }
 }
 
+fn install_crypto_provider() {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+}
+
 fn client(timeout: Duration, redirect: reqwest::redirect::Policy) -> reqwest::Client {
     reqwest::Client::builder()
         .timeout(timeout)
         .redirect(redirect)
         .user_agent(concat!("gitau/", env!("CARGO_PKG_VERSION")))
         .build()
-        .expect("reqwest client builds with rustls-tls")
+        .expect("reqwest client builds with the ring provider")
 }
 
 /// True when a `Link` header advertises a next page, per RFC 8288
