@@ -57,6 +57,7 @@ function InternalKeyboardShortcut({
     dataShortcut: string;
 } & ShortcutProps) {
     const highlightActivationKey = useContext(MenuShortcutContext);
+    const shortcutIcons = useSettingValue("shortcutIcons");
     const lastPart = shortcut.at(-1);
     const activationIndex =
         highlightActivationKey && lastPart && isActivationToken(lastPart)
@@ -79,7 +80,7 @@ function InternalKeyboardShortcut({
                             )}
                             data-activation={activation ? "true" : undefined}
                         >
-                            {displayToken(part)}
+                            {displayToken(part, shortcutIcons)}
                         </Kbd>
                     </Fragment>
                 );

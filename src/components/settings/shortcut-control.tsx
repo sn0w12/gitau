@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/inset-input";
 import { KbdGroup } from "@/components/ui/kbd";
 import { Scritto } from "@/components/ui/scritto";
+import { useSettingValue } from "@/hooks/settings/use-setting";
 import { useHeldChord } from "@/hooks/use-held-chord";
 import { displayToken, SHORTCUT_ICON_CLASS, splitChord } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils";
 type Preview = { key: string; node: ReactNode };
 
 function Chord({ chord }: { chord: string }) {
+    const shortcutIcons = useSettingValue("shortcutIcons");
     const parts = splitChord(chord);
 
     if (parts.length === 0) return null;
@@ -28,7 +30,7 @@ function Chord({ chord }: { chord: string }) {
         <KbdGroup className={cn("flex items-center", SHORTCUT_ICON_CLASS)}>
             {parts.map((part, index) => (
                 <Fragment key={`${part}-${index}`}>
-                    <span>{displayToken(part)}</span>
+                    <span>{displayToken(part, shortcutIcons)}</span>
                 </Fragment>
             ))}
         </KbdGroup>

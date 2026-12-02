@@ -3,7 +3,7 @@
 import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { KeyboardShortcut, MenuShortcutContext } from "@/components/ui/kbd";
 import { seedSettingsForTests } from "@/stores/settings-store";
@@ -27,6 +27,10 @@ function render(ui: ReactElement) {
         },
     };
 }
+
+beforeEach(() => {
+    seedSettingsForTests({ shortcutIcons: true });
+});
 
 afterEach(() => {
     document.body.innerHTML = "";
@@ -66,7 +70,10 @@ describe("KeyboardShortcut", () => {
     });
 
     it("highlights setting shortcuts from their resolved chord", () => {
-        seedSettingsForTests({ openInEditorShortcut: "Mod+Shift+E" });
+        seedSettingsForTests({
+            shortcutIcons: true,
+            openInEditorShortcut: "Mod+Shift+E",
+        });
         const view = render(
             <MenuShortcutContext.Provider value>
                 <KeyboardShortcut shortcut="openInEditorShortcut" />
@@ -77,6 +84,16 @@ describe("KeyboardShortcut", () => {
             view.container.querySelectorAll("[data-activation]");
         expect(activations).toHaveLength(1);
         expect(activations[0].textContent).toBe("E");
+        view.unmount();
+    });
+
+    it("uses text labels when shortcut icons are disabled", () => {
+        seedSettingsForTests({ shortcutIcons: false });
+        const view = render(<KeyboardShortcut shortcut="Mod+Shift+Enter" />);
+
+        expect(view.container.querySelector("svg")).toBeNull();
+        expect(view.container.textContent).toContain("Shift");
+        expect(view.container.textContent).toContain("Enter");
         view.unmount();
     });
 });

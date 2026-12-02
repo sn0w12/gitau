@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SelectionContextMenu } from "@/components/selection/selection-context-menu";
+import { seedSettingsForTests } from "@/stores/settings-store";
 
 (
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -107,6 +108,7 @@ function itemByLabel(label: string): HTMLElement {
 
 describe("SelectionContextMenu", () => {
     beforeEach(() => {
+        seedSettingsForTests({ shortcutIcons: true });
         mountedViews = [];
         writeText = vi.fn(() => Promise.resolve());
         Object.defineProperty(navigator, "clipboard", {

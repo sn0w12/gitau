@@ -195,6 +195,11 @@ pub fn builtin() -> SettingsSchema {
                                 highlight::DEFAULT_DARK_THEME,
                                 true,
                             ),
+                            boolean("shortcutIcons", "Shortcut icons")
+                                .description(
+                                    "Show modifier keys as symbols instead of text labels.",
+                                )
+                                .default_value(SettingValue::Bool(true)),
                         ],
                     },
                     SettingsSection {

@@ -25,7 +25,19 @@ export const REPO_VIEW_SHORTCUTS: Record<RepoView, ShortcutSettingKey> = {
 export const SHORTCUT_ICON_CLASS =
     "[&_svg:not([class*='size-'])]:size-[1.4cap] [&_svg]:shrink-0 [&_.lucide-chevron-up]:-mx-[0.25cap] [&_.lucide-arrow-big-up]:-mx-[0.1cap] [&_.lucide-command]:-mx-[0.05cap] [&_.lucide-option]:-mx-[0.05cap] [&_.lucide-corner-down-left]:-mx-[0.1cap] [&_.lucide-arrow-right-to-line]:-mx-[0.05cap]";
 
-export function displayToken(token: string): React.ReactNode {
+export function displayToken(token: string, icons = true): React.ReactNode {
+    if (!icons) {
+        switch (token.toLowerCase()) {
+            case "mod":
+                return isMac() ? "Cmd" : "Ctrl";
+            default:
+                return token.startsWith("[") && token.endsWith("]")
+                    ? formatForDisplay(token)
+                    : token.length === 1
+                      ? token.toUpperCase()
+                      : token;
+        }
+    }
     switch (token.toLowerCase()) {
         case "mod":
             return isMac() ? <Command /> : <ChevronUp />;

@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ShortcutControl } from "@/components/settings/shortcut-control";
+import { seedSettingsForTests } from "@/stores/settings-store";
 
 vi.mock("@tauri-apps/plugin-os", () => ({
     platform: () => "windows",
 }));
+
+beforeEach(() => {
+    seedSettingsForTests({ shortcutIcons: true });
+});
 
 afterEach(cleanup);
 
