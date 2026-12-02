@@ -373,10 +373,11 @@ const RepoButton = memo(function RepoButton({
 
     return (
         <motion.div
+            ref={ref}
             layoutId={`sidebar:${repoPath}`}
             transition={REPO_TRANSITION}
         >
-            <SidebarMenuItem ref={ref}>
+            <SidebarMenuItem>
                 <span
                     aria-hidden="true"
                     data-slot="selected-repo-indicator"
