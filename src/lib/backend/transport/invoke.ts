@@ -1,38 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
 
-import { recordCommandLatency } from "@/lib/telemetry/client-telemetry";
-
 import type { SerializedError } from "../protocol";
 
 export interface InvokeOptions {
     args?: Record<string, unknown>;
 }
 
-const TELEMETRY_COMMAND = "telemetry_record_frontend";
-
 export async function invokeCommand<T>(
     command: string,
     options: InvokeOptions = {}
 ): Promise<T> {
-    const startedAt = performance.now();
     try {
-        const value = await invoke<T>(command, options.args);
-        recordRoundTrip(command, startedAt);
-        return value;
+        return await invoke<T>(command, options.args);
     } catch (error) {
-        const normalized = normalizeError(error);
-        recordRoundTrip(command, startedAt, normalized.code);
-        throw normalized;
+        throw normalizeError(error);
     }
-}
-
-function recordRoundTrip(
-    command: string,
-    startedAt: number,
-    errorCode?: string
-): void {
-    if (command === TELEMETRY_COMMAND) return;
-    recordCommandLatency(command, startedAt, errorCode);
 }
 
 export function normalizeError(error: unknown): GitBackendError {

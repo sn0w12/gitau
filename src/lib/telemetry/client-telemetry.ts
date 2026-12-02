@@ -52,25 +52,6 @@ export function recordClientSpan(
     });
 }
 
-export function recordCommandLatency(
-    command: string,
-    startedAt: number,
-    errorCode?: string
-): void {
-    if (!enabled) return;
-    recordClientSpan(
-        `client.invoke.${command}`,
-        startedAt,
-        performance.now() - startedAt,
-        errorCode === undefined
-            ? [{ key: "ok", value: true }]
-            : [
-                  { key: "ok", value: false },
-                  { key: "error", value: errorCode },
-              ]
-    );
-}
-
 export function beginTabSwitch(): void {
     if (enabled) tabSwitchStartedAt = performance.now();
 }
