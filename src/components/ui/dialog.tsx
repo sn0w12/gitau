@@ -191,7 +191,10 @@ export function DialogTitle({
 }: DialogPrimitive.Title.Props): React.ReactElement {
     return (
         <DialogPrimitive.Title
-            className={cn("text-xl leading-none font-semibold", className)}
+            className={cn(
+                "font-display text-4xl leading-none font-light",
+                className
+            )}
             data-slot="dialog-title"
             {...props}
         />
