@@ -155,12 +155,12 @@ pub fn builtin() -> SettingsSchema {
                             // Defaults must match BUNDLED_FONTS in src/lib/fonts.ts.
                             font("fontSans", "Interface font", "Inter Variable")
                                 .description(
-                                    "Typeface used for interface text. Any font installed on this computer can be chosen.",
+                                    "Typeface used for interface text.",
                                 ),
                             font("fontMono", "Code font", "Geist Mono Variable")
                                 .description("Typeface used for code, diffs, and commit hashes."),
                             font("fontHeading", "Heading font", "Kalnia Variable")
-                                .description("Typeface used for headings."),
+                                .description("Typeface used for homepage heading."),
                             font("fontDisplay", "Display font", "Instrument Serif")
                                 .description("Typeface used for large display text."),
                             select(
@@ -207,7 +207,7 @@ pub fn builtin() -> SettingsSchema {
                         title: "Editor",
                         settings: vec![string("editorCommand", "Editor command")
                             .description(
-                                "Command used by \"Open in editor\", e.g. `code --reuse-window` or the full path to an editor executable.",
+                                "Command used by \"Open in editor\".",
                             )
                             .default_value(SettingValue::Str(String::new()))],
                     },
@@ -216,7 +216,7 @@ pub fn builtin() -> SettingsSchema {
                         title: "Terminal",
                         settings: vec![string("terminalCommand", "Terminal command")
                             .description(
-                                "Command used by \"Open in terminal\". Leave empty to use the terminal configured as your system default.",
+                                "Command used by \"Open in terminal\". Leave empty to use the system default terminal.",
                             )
                             .default_value(SettingValue::Str(String::new()))],
                     },
@@ -231,7 +231,7 @@ pub fn builtin() -> SettingsSchema {
                                 .description("Commits loaded per page in history views.")
                                 .default_value(SettingValue::Number(50.0)),
                             multiline_string("globalGitignore", "Global gitignore")
-                                .description("Ignore rules applied to every repository on this computer, merged with the git system excludes file. One pattern per line.")
+                                .description("Ignore rules applied to every repository on this computer. One pattern per line.")
                                 .default_value(SettingValue::Str(String::new())),
                         ],
                     },

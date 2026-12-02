@@ -146,9 +146,8 @@ export function NewRepoDialog({
                 <DialogHeader>
                     <DialogTitle>Create new repo</DialogTitle>
                     <DialogDescription>
-                        Initializes a repository in the picked folder, or in a
-                        new folder inside it when you add a name. Existing files
-                        are never overwritten.
+                        Initializes a repository, existing files are never
+                        overwritten.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogForm onSubmit={() => void handleCreate()}>
