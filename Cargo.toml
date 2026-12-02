@@ -98,6 +98,10 @@ tokio = { version = "1", features = [
 trash = "5"
 two-face = { version = "0.5", features = ["syntect-default-onig"] }
 
+[patch.crates-io]
+# The v3 branch requires zip 9; the published 3.0.0-alpha.3 still requires zip 4.
+tauri-plugin-updater = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "f69e3649d7612a44dfb456a4990c588ea278d73a" }
+
 [profile.dev]
 incremental = true
 
