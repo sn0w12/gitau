@@ -41,7 +41,7 @@ export function SettingField({
             className="flex-row items-center justify-between gap-8"
             data-slot="setting-field"
         >
-            <div className="flex min-w-0 flex-col gap-0">
+            <div className="flex min-w-0 flex-col gap-0 self-start">
                 <FieldLabel className="cursor-text">
                     {definition.label}
                 </FieldLabel>
