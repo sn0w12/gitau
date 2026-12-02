@@ -705,6 +705,23 @@ export interface FileContent {
     size: number;
 }
 
+export interface FrontendAttribute {
+    key: string;
+    value: FrontendValue;
+}
+
+export interface FrontendSpan {
+    name: string;
+    startedUsAgo: number;
+    durationUs: number;
+    attributes: FrontendAttribute[];
+}
+
+export type FrontendValue =
+    boolean
+    | number
+    | string;
+
 /**
  * Monotonic counter bumped by every mutation or external change.
  */
@@ -1089,6 +1106,8 @@ export interface LanguageShare {
 export interface LaunchMarks {
     bootstrapMs: number;
     renderMs: number;
+    settingsMs: number;
+    sessionMs: number;
 }
 
 /**
@@ -2048,7 +2067,8 @@ export type CommandName =
     | "session_repositories"
     | "session_save"
     | "settings_load"
-    | "settings_set";
+    | "settings_set"
+    | "telemetry_record_frontend";
 
 export interface CommandArgs {
     app_launch_ready: { marks: LaunchMarks };
@@ -2181,6 +2201,7 @@ export interface CommandArgs {
     session_save: { doc: SessionDocument };
     settings_load: {};
     settings_set: { key: string; value: SettingValue };
+    telemetry_record_frontend: { spans: FrontendSpan[] };
 }
 
 export interface CommandResults {
@@ -2314,4 +2335,5 @@ export interface CommandResults {
     session_save: void;
     settings_load: SettingsSnapshot;
     settings_set: ValuesSnapshot;
+    telemetry_record_frontend: void;
 }

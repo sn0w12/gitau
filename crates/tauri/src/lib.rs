@@ -299,6 +299,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::startup::app_launch_ready,
+            commands::frontend_telemetry::telemetry_record_frontend,
             commands::repository::git_open_repository,
             commands::repository::git_close_repository,
             commands::repository::git_remove_repository,

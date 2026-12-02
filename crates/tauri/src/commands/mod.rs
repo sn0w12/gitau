@@ -30,6 +30,7 @@ pub mod editor;
 pub mod file_manager;
 pub mod fonts;
 pub mod forge;
+pub mod frontend_telemetry;
 pub mod highlight;
 pub mod hooks;
 pub mod icons;

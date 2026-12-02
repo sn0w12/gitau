@@ -1,6 +1,8 @@
 import { createStore } from "@tanstack/store";
 import type { ComponentType } from "react";
 
+import { beginTabSwitch } from "@/lib/telemetry/client-telemetry";
+
 /**
  * Titlebar badge bound to a tab: `key` is persisted across restarts,
  * `component` is its live React reference for this session.
@@ -62,6 +64,13 @@ export function createTabRecord(input: {
 }
 
 export function openTab(record: TabRecord) {
+    const current = appStore.state;
+    if (
+        current.activeTabId !== null &&
+        !current.tabs.some((tab) => tab.tabId === record.tabId)
+    ) {
+        beginTabSwitch();
+    }
     appStore.setState((state) => {
         if (state.tabs.some((tab) => tab.tabId === record.tabId)) return state;
         return {
@@ -73,6 +82,8 @@ export function openTab(record: TabRecord) {
 }
 
 export function activateTab(tabId: string | null) {
+    if (appStore.state.activeTabId === tabId) return;
+    beginTabSwitch();
     appStore.setState((state) => ({ ...state, activeTabId: tabId }));
 }
 
@@ -93,6 +104,14 @@ export function moveTab(tabId: string, toIndex: number) {
 }
 
 export function closeTab(tabId: string) {
+    const current = appStore.state;
+    if (
+        current.tabs.length <= 1 ||
+        !current.tabs.some((tab) => tab.tabId === tabId)
+    ) {
+        return;
+    }
+    if (current.activeTabId === tabId) beginTabSwitch();
     appStore.setState((state) => {
         if (state.tabs.length <= 1) return state;
 

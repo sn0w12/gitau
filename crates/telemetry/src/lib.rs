@@ -50,6 +50,7 @@
 
 extern crate self as telemetry;
 
+mod client;
 mod config;
 mod error;
 mod export;
@@ -64,6 +65,7 @@ mod imp;
 use std::future::Future;
 use std::sync::Arc;
 
+pub use client::ClientSpan;
 pub use config::{Arch, BuildProfile, Config, CpuTier, EnvironmentContext, InitError, OsFamily};
 pub use error::ErrorRecord;
 pub use model::{AttrValue, Batch, Span, Trace, SCHEMA_VERSION};
@@ -246,6 +248,22 @@ pub fn record_error_message(code: &'static str, message: &str) {
     #[cfg(not(feature = "enabled"))]
     {
         let _ = (code, message);
+    }
+}
+
+/// Records completed webview spans as one trace each.
+///
+/// Returns false when collection is off, the batch is sampled out, or every
+/// span was dropped. Attribute counts are capped by the configured limit.
+pub fn record_client_spans(spans: Vec<ClientSpan>) -> bool {
+    #[cfg(feature = "enabled")]
+    {
+        imp::record_client_spans(spans)
+    }
+    #[cfg(not(feature = "enabled"))]
+    {
+        let _ = spans;
+        false
     }
 }
 

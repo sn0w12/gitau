@@ -426,4 +426,9 @@ export const commands = {
         invokeCommand<CommandResults["settings_load"]>("settings_load"),
     settings_set: (args: CommandArgs["settings_set"]) =>
         invokeCommand<CommandResults["settings_set"]>("settings_set", { args }),
+    /**
+     * Adds completed webview spans to the process-wide telemetry buffer.
+     */
+    telemetry_record_frontend: (args: CommandArgs["telemetry_record_frontend"]) =>
+        invokeCommand<CommandResults["telemetry_record_frontend"]>("telemetry_record_frontend", { args }),
 };

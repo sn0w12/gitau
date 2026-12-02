@@ -9,6 +9,7 @@ import type {
     CredentialRequest,
     DiffEvent,
     DiffRequest,
+    FrontendSpan,
     GraphEvent,
     GraphQuery,
     HistoryChartQuery,
@@ -39,6 +40,8 @@ function createRawBackendClient() {
         app: {
             launchReady: (marks: LaunchMarks) =>
                 commands.app_launch_ready({ marks }),
+            recordFrontendSpans: (spans: FrontendSpan[]) =>
+                commands.telemetry_record_frontend({ spans }),
         },
 
         repositories: {

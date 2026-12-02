@@ -18,6 +18,7 @@ import {
     scheduleReopenRetry,
 } from "@/lib/bootstrap/session-persistence";
 import { scheduleStartupWarmups } from "@/lib/bootstrap/startup-warmups";
+import { startClientTelemetry } from "@/lib/telemetry/client-telemetry";
 import { startWindowControlsOverlay } from "@/lib/window-controls-overlay";
 
 import "./styles.css";
@@ -88,17 +89,30 @@ async function bootstrap(): Promise<void> {
 
     // Settings and session are independent disk reads; loading them
     // concurrently removes one IPC round trip from the pre-render path.
+    const settingsStartedAt = performance.now();
+    const sessionStartedAt = performance.now();
+    let settingsMs = 0;
+    let sessionMs = 0;
     const [snapshot, restored] = await Promise.all([
-        loadInitialSnapshot(),
-        restoreSession(),
+        loadInitialSnapshot().then((value) => {
+            settingsMs = performance.now() - settingsStartedAt;
+            return value;
+        }),
+        restoreSession().then((value) => {
+            sessionMs = performance.now() - sessionStartedAt;
+            return value;
+        }),
     ]);
-    markBootstrapComplete();
+    markBootstrapComplete({ settingsMs, sessionMs });
 
     // Settings must be ready before any component reads them.
     configureSettingsSaver((key, value) =>
         services.backend.settings.set(key, value).then(expectOk)
     );
     initializeSettings(snapshot);
+    startClientTelemetry((spans) =>
+        services.backend.app.recordFrontendSpans(spans)
+    );
 
     if (restored.kind === "loadFailed") {
         root.render(<BootstrapError message={restored.message} />);

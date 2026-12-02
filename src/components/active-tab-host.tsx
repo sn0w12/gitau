@@ -7,6 +7,7 @@ import {
     createTabRouter,
     type TabRouter,
 } from "@/lib/routing/tab-router-factory";
+import { finishTabSwitch } from "@/lib/telemetry/client-telemetry";
 import {
     appStore,
     createTabRecord,
@@ -33,6 +34,7 @@ export function ActiveTabHost() {
     useSelector(runtimeVersionStore(), (version) => version);
     const tabs = useSelector(appStore, selectTabs);
     const activeTab = useSelector(appStore, selectActiveTab);
+    const activeTabId = activeTab?.tabId ?? null;
 
     useEffect(() => {
         if (tabs.length === 0) {
@@ -52,6 +54,10 @@ export function ActiveTabHost() {
             );
         }
     }, [tabs, services]);
+
+    useEffect(() => {
+        finishTabSwitch(tabs.length);
+    }, [activeTabId, tabs.length]);
 
     if (!activeTab) return null;
 

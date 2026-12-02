@@ -5,6 +5,7 @@ import {
     Outlet,
     redirect,
 } from "@tanstack/react-router";
+import type { ComponentType } from "react";
 
 import { resolveTitleBadge } from "@/components/titlebar/title-badge-registry";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/empty";
 import { TabContext } from "@/contexts/tab-context";
 import { repoDisplayName } from "@/hooks/repositories/use-repo-identity";
+import { usePageTiming } from "@/hooks/telemetry/use-page-timing";
 import {
     remotesQuery,
     snapshotQuery,
@@ -29,30 +31,41 @@ import { getEntryByRepoId } from "@/stores/repository-store";
 
 import { HomePage } from "./home-page";
 
-const SettingsPage = lazyRouteComponent(
-    () => import("@/routes/settings-page"),
-    "SettingsPage"
+function timedPage<P extends object>(name: string, Page: ComponentType<P>) {
+    function TimedPage(props: P) {
+        usePageTiming(name);
+        return <Page {...props} />;
+    }
+    return TimedPage;
+}
+
+const SettingsPage = timedPage(
+    "settings",
+    lazyRouteComponent(() => import("@/routes/settings-page"), "SettingsPage")
 );
-const AccountPage = lazyRouteComponent(
-    () => import("@/routes/account-page"),
-    "AccountPage"
+const AccountPage = timedPage(
+    "account",
+    lazyRouteComponent(() => import("@/routes/account-page"), "AccountPage")
 );
-const InboxPage = lazyRouteComponent(
-    () => import("@/routes/inbox-page"),
-    "InboxPage"
+const InboxPage = timedPage(
+    "inbox",
+    lazyRouteComponent(() => import("@/routes/inbox-page"), "InboxPage")
 );
-const IssuesPage = lazyRouteComponent(
-    () => import("@/routes/issues-page"),
-    "IssuesPage"
+const IssuesPage = timedPage(
+    "issues",
+    lazyRouteComponent(() => import("@/routes/issues-page"), "IssuesPage")
 );
-const PullsPage = lazyRouteComponent(
-    () => import("@/routes/pulls-page"),
-    "PullsPage"
+const PullsPage = timedPage(
+    "pulls",
+    lazyRouteComponent(() => import("@/routes/pulls-page"), "PullsPage")
 );
-const IssuePage = lazyRouteComponent(() => import("./repo/issue"), "IssuePage");
-const PullRequestPage = lazyRouteComponent(
-    () => import("./repo/pull"),
-    "PullRequestPage"
+const IssuePage = timedPage(
+    "issue",
+    lazyRouteComponent(() => import("./repo/issue"), "IssuePage")
+);
+const PullRequestPage = timedPage(
+    "pull",
+    lazyRouteComponent(() => import("./repo/pull"), "PullRequestPage")
 );
 
 /**
@@ -95,7 +108,7 @@ export function createTabRouteTree(options: { tabId?: string } = {}) {
     const homeRoute = createRoute({
         getParentRoute: () => rootRoute,
         path: "/",
-        component: HomePage,
+        component: timedPage("home", HomePage),
         loader: () => applyTitle("Home"),
     });
 
@@ -139,9 +152,12 @@ export function createTabRouteTree(options: { tabId?: string } = {}) {
         ? createRoute({
               getParentRoute: () => rootRoute,
               path: "/dev",
-              component: lazyRouteComponent(
-                  () => import("@/routes/dev-page"),
-                  "DevPage"
+              component: timedPage(
+                  "dev",
+                  lazyRouteComponent(
+                      () => import("@/routes/dev-page"),
+                      "DevPage"
+                  )
               ),
               loader: () => applyTitle("Dev"),
           })
@@ -150,7 +166,7 @@ export function createTabRouteTree(options: { tabId?: string } = {}) {
     const repoRoute = createRoute({
         getParentRoute: () => rootRoute,
         path: "/repo/$repoId",
-        component: RepoPage,
+        component: timedPage("repo", RepoPage),
         validateSearch: validateRepoSearch,
         loader: async ({ params }) => {
             const routeId = Number(params.repoId);

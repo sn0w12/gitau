@@ -10,6 +10,7 @@ use crate::error::ErrorRecord;
 use crate::model::{unix_ms_now, AttrValue, Batch, Span, Trace, SCHEMA_VERSION};
 use crate::sanitize;
 use crate::sink::{FlushReport, Sink};
+use crate::ClientSpan;
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
 static ENABLED: AtomicBool = AtomicBool::new(false);
@@ -139,6 +140,7 @@ struct Runtime {
     max_depth: usize,
     max_attributes_per_span: usize,
     traces: Mutex<VecDeque<FinishedTrace>>,
+    client_traces: Mutex<VecDeque<Trace>>,
     errors: Mutex<VecDeque<ErrorRecord>>,
     dropped_total: AtomicU64,
     dropped_since_flush: AtomicU64,
@@ -249,6 +251,7 @@ pub(crate) fn init(config: Config, sinks: Vec<Arc<dyn Sink>>) -> Result<(), Init
         max_depth: config.max_depth,
         max_attributes_per_span: config.max_attributes_per_span,
         traces: Mutex::new(VecDeque::new()),
+        client_traces: Mutex::new(VecDeque::new()),
         errors: Mutex::new(VecDeque::new()),
         dropped_total: AtomicU64::new(0),
         dropped_since_flush: AtomicU64::new(0),
@@ -303,6 +306,7 @@ pub(crate) fn set_enabled(enabled: bool) {
 
     if !enabled {
         lock(&runtime.traces).clear();
+        lock(&runtime.client_traces).clear();
         lock(&runtime.errors).clear();
         runtime.dropped_since_flush.store(0, Ordering::Relaxed);
     }
@@ -415,6 +419,71 @@ pub(crate) fn record_error_message(code: &'static str, message: &str) {
     attach_or_queue(ErrorRecord::from_message(code, message));
 }
 
+pub(crate) fn record_client_spans(spans: Vec<ClientSpan>) -> bool {
+    if !is_enabled() || spans.is_empty() || !sample() {
+        return false;
+    }
+    let Some(runtime) = RUNTIME.get() else {
+        return false;
+    };
+
+    let limit = runtime.max_spans_per_trace.max(1);
+    let mut recorded = 0;
+    for span in spans.into_iter().take(limit) {
+        let duration_us = span.duration_us.max(1);
+        if duration_us < runtime.min_trace_duration_us {
+            continue;
+        }
+
+        let mut attributes = std::collections::BTreeMap::new();
+        for (key, value) in span
+            .attributes
+            .into_iter()
+            .take(runtime.max_attributes_per_span)
+        {
+            if let Some(key) = sanitize::key(&key) {
+                attributes.insert(key, sanitize_value(value));
+            }
+        }
+
+        push_client_trace(
+            runtime,
+            Trace {
+                start_unix_ms: unix_ms_now().saturating_sub(span.started_us_ago / 1000),
+                duration_us,
+                dropped_spans: 0,
+                root: Span {
+                    name: sanitize::text(&span.name),
+                    start_us: 0,
+                    duration_us,
+                    attributes,
+                    error: None,
+                    children: Vec::new(),
+                },
+            },
+        );
+        recorded += 1;
+    }
+    recorded > 0
+}
+
+fn push_client_trace(runtime: &Runtime, trace: Trace) {
+    let mut traces = lock(&runtime.client_traces);
+    if traces.len() >= runtime.buffer_capacity {
+        traces.pop_front();
+        runtime.dropped_total.fetch_add(1, Ordering::Relaxed);
+        runtime.dropped_since_flush.fetch_add(1, Ordering::Relaxed);
+    }
+    traces.push_back(trace);
+}
+
+fn sanitize_value(value: AttrValue) -> AttrValue {
+    match value {
+        AttrValue::Text(text) => AttrValue::from(text),
+        other => other,
+    }
+}
+
 pub(crate) fn flush() -> FlushReport {
     let Some(runtime) = RUNTIME.get() else {
         return FlushReport::default();
@@ -424,10 +493,11 @@ pub(crate) fn flush() -> FlushReport {
     }
 
     let finished: Vec<FinishedTrace> = lock(&runtime.traces).drain(..).collect();
+    let client: Vec<Trace> = lock(&runtime.client_traces).drain(..).collect();
     let errors: Vec<ErrorRecord> = lock(&runtime.errors).drain(..).collect();
     let dropped = runtime.dropped_since_flush.swap(0, Ordering::Relaxed);
 
-    if finished.is_empty() && errors.is_empty() {
+    if finished.is_empty() && client.is_empty() && errors.is_empty() {
         return FlushReport {
             dropped_traces: dropped,
             ..FlushReport::default()
@@ -435,13 +505,14 @@ pub(crate) fn flush() -> FlushReport {
     }
 
     let report = FlushReport {
-        traces: finished.len(),
+        traces: finished.len() + client.len(),
         errors: errors.len(),
         dropped_traces: dropped,
         sink_failures: 0,
     };
 
-    let traces: Vec<Trace> = finished.iter().map(FinishedTrace::to_trace).collect();
+    let mut traces: Vec<Trace> = finished.iter().map(FinishedTrace::to_trace).collect();
+    traces.extend(client);
     let batch = Batch {
         schema_version: SCHEMA_VERSION,
         created_at_unix_ms: unix_ms_now(),
@@ -470,7 +541,7 @@ pub(crate) fn flush() -> FlushReport {
 pub(crate) fn pending_traces() -> usize {
     RUNTIME
         .get()
-        .map(|runtime| lock(&runtime.traces).len())
+        .map(|runtime| lock(&runtime.traces).len() + lock(&runtime.client_traces).len())
         .unwrap_or(0)
 }
 
