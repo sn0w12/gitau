@@ -9,6 +9,8 @@ set shell := ["pwsh", "-NoLogo", "-Command"]
 # (tauri-apps/tauri#16204). Pin both to the last commit the fork merged.
 export ANYLINUX_LIB_SOURCE := 'https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/d1bb26882eded9576bb0760aeb848179bbf64e9b/useful-tools/lib/anylinux.c'
 export GTK_CLASS_FIX_SOURCE := 'https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/d1bb26882eded9576bb0760aeb848179bbf64e9b/useful-tools/lib/gtk-class-fix.c'
+# Ship no GPU drivers; forward GL/EGL to the host so NVIDIA and AMD drivers work
+export USE_HOST_DRIVERS_EXPERIMENTAL := '1'
 
 # [-g|--gate <ids>] [-s|--skip <ids>] [--with-check] [--changed] [--base <ref>] [-j|--jobs <n>] [-v|--verbose] [--no-nextest] [--list] [-h|--help]
 [group('ci')]
