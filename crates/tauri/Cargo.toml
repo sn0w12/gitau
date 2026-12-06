@@ -54,6 +54,8 @@ tokio.workspace = true
 tauri-plugin-os.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+glib = "0.18"
+libc = "0.2"
 tauri-runtime-cef.workspace = true
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]

@@ -1,3 +1,5 @@
+#[cfg(target_os = "linux")]
+mod cef_pump;
 mod commands;
 pub mod session;
 pub mod settings;
@@ -46,6 +48,38 @@ fn window_controls_config() -> tauri_plugin_window_controls_overlay::Config {
 #[cfg(target_os = "linux")]
 fn runtime_attrs() -> tauri_runtime_cef::Cef {
     tauri_runtime_cef::Cef::default()
+        .disable_features([
+            "SpareRendererForSitePerProcess",
+            "BackForwardCache",
+            "OptimizationHints",
+            "OptimizationGuideModelDownloading",
+            "OnDeviceHeadSuggest",
+            "MediaRouter",
+            "GlobalMediaControls",
+            "HardwareMediaKeyHandling",
+            "AutofillServerCommunication",
+            "Translate",
+            "TranslateUI",
+            "InterestFeedContentSuggestions",
+            "SegmentationPlatform",
+        ])
+        .safe_browsing(false)
+        .spell_checking(false)
+        .component_updates(false)
+        .javascript_flags("--max-old-space-size=128")
+        .command_line_args([
+            ("--disable-background-networking", None::<String>),
+            ("--disable-default-apps", None::<String>),
+            ("--disable-sync", None::<String>),
+            ("--disable-breakpad", None::<String>),
+            ("--disable-crash-reporter", None::<String>),
+            ("--disable-speech-api", None::<String>),
+            ("--no-pings", None::<String>),
+            ("--disable-domain-reliability", None::<String>),
+            ("--disable-client-side-phishing-detection", None::<String>),
+            ("--in-process-gpu", None::<String>),
+            ("--renderer-process-limit", Some("1".to_string())),
+        ])
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -89,6 +123,9 @@ pub fn run() {
         )
         .manage(AppState::default())
         .setup(move |app| {
+            #[cfg(target_os = "linux")]
+            cef_pump::detach_chromium_work_source();
+
             let handle = app.handle().clone();
             crate::telemetry_service::initialize(&app.package_info().version.to_string());
             let setup_started = std::time::Instant::now();
@@ -244,12 +281,6 @@ pub fn run() {
             // Persisted syntax themes must be active before the warm-up
             // snapshot is taken, otherwise the first diffs use defaults.
             commands::settings::apply_syntax_theme(&handle.state::<AppState>());
-
-            // Warm the syntax highlighter (grammar dumps + embedded themes)
-            // off the main thread so the first diff paints fully styled.
-            tauri::async_runtime::spawn_blocking(|| {
-                highlight::warm_up();
-            });
 
             launch.set_attribute(
                 "setup_us",
