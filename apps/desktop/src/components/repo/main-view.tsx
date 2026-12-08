@@ -62,6 +62,7 @@ type MainRepoViewProps = {
     selectedChangeId: string | null;
     selectedCommitId: string | null;
     selectedStashId: string | null;
+    historyVisited: boolean;
     dispatch: React.ActionDispatch<[action: RepoStateAction]>;
 };
 
@@ -81,6 +82,7 @@ function RepoViewBody({
     selectedChangeId,
     selectedCommitId,
     selectedStashId,
+    historyVisited,
     dispatch,
 }: MainRepoViewProps) {
     const tabId = useTabId();
@@ -207,6 +209,7 @@ function RepoViewBody({
             selectedCommitId={selectedCommitId}
             selectedStashId={selectedStashId}
             tabId={tabId}
+            historyVisited={historyVisited}
             dispatch={dispatch}
         />
     );
@@ -219,6 +222,7 @@ function OverviewView({
     selectedCommitId,
     selectedStashId,
     tabId,
+    historyVisited,
     dispatch,
 }: {
     repoId: number;
@@ -227,13 +231,18 @@ function OverviewView({
     selectedCommitId: string | null;
     selectedStashId: string | null;
     tabId: string;
+    historyVisited: boolean;
     dispatch: React.ActionDispatch<[action: RepoStateAction]>;
 }) {
     const nothingSelected =
         !selectedChangeId && !selectedCommitId && !selectedStashId;
     return (
         <div className="flex size-full min-h-0 flex-col">
-            {tab === "history" && <DeferredHistoryChart repoId={repoId} />}
+            {historyVisited && (
+                <div className={tab === "history" ? "contents" : "hidden"}>
+                    <DeferredHistoryChart repoId={repoId} />
+                </div>
+            )}
             {selectedCommitId && tab === "history" && (
                 <CommitDiffView
                     repoId={repoId}

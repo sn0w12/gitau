@@ -1,6 +1,6 @@
 import { useParams } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { BranchSelector } from "@/components/repo/branches/branch-selector";
 import { ChangesPanel } from "@/components/repo/changes/changes-panel";
@@ -64,6 +64,16 @@ export function RepoPage() {
         },
         dispatch,
     ] = useRepoPageState(repoId);
+
+    // A hidden tab still mounts when kept alive, and the panel it mounts is
+    // not cheap (status list, history chart, relative-time elements). Start
+    // with the active tab only, then keep a panel once its tab was opened.
+    const [visitedTabs, setVisitedTabs] = useState<string[]>(() => [repoTab]);
+    if (!visitedTabs.includes(repoTab)) {
+        setVisitedTabs([...visitedTabs, repoTab]);
+    }
+    const tabVisited = (value: string) =>
+        value === repoTab || visitedTabs.includes(value);
 
     const tab = useSelector(appStore, (state) =>
         state.tabs.find((candidate) => candidate.tabId === tabId)
@@ -154,32 +164,45 @@ export function RepoPage() {
                             value="changes"
                             keepMounted
                         >
-                            <ChangesPanel
-                                repoId={repoId}
-                                branch={branch}
-                                selectedId={selectedChange}
-                                onSelectedChange={(id) => {
-                                    dispatch({ type: "SET_CHANGE", data: id });
-                                }}
-                                selectedStashId={selectedStash}
-                                onSelectedStash={(id) => {
-                                    dispatch({ type: "SET_STASH", data: id });
-                                }}
-                            />
+                            {tabVisited("changes") && (
+                                <ChangesPanel
+                                    repoId={repoId}
+                                    branch={branch}
+                                    selectedId={selectedChange}
+                                    onSelectedChange={(id) => {
+                                        dispatch({
+                                            type: "SET_CHANGE",
+                                            data: id,
+                                        });
+                                    }}
+                                    selectedStashId={selectedStash}
+                                    onSelectedStash={(id) => {
+                                        dispatch({
+                                            type: "SET_STASH",
+                                            data: id,
+                                        });
+                                    }}
+                                />
+                            )}
                         </TabsContent>
                         <TabsContent
                             className="min-h-0 text-sm"
                             value="history"
                             keepMounted
                         >
-                            <HistoryPanel
-                                repoId={repoId}
-                                active={repoTab === "history"}
-                                selectedId={selectedCommit}
-                                onSelect={(id) => {
-                                    dispatch({ type: "SET_COMMIT", data: id });
-                                }}
-                            />
+                            {tabVisited("history") && (
+                                <HistoryPanel
+                                    repoId={repoId}
+                                    active={repoTab === "history"}
+                                    selectedId={selectedCommit}
+                                    onSelect={(id) => {
+                                        dispatch({
+                                            type: "SET_COMMIT",
+                                            data: id,
+                                        });
+                                    }}
+                                />
+                            )}
                         </TabsContent>
                     </Tabs>
                 </ResizablePanel>
@@ -216,6 +239,7 @@ export function RepoPage() {
                             selectedChangeId={selectedChange}
                             selectedCommitId={selectedCommit}
                             selectedStashId={selectedStash}
+                            historyVisited={tabVisited("history")}
                             dispatch={dispatch}
                         />
                     </div>

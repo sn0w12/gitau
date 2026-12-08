@@ -28,6 +28,10 @@ export type { HistoryChartRow };
 const BAR_RADIUS = 4;
 const BAR_GROW_MS = 350;
 const BAR_WAVE_SPREAD_MS = 900;
+// Each animated frame rewrites every bar's geometry. Past this density the
+// per-bar wave is not visible and the attribute churn dominates the frame, so
+// the bars grow together and the CSS wipe still animates the trace.
+const BAR_WAVE_MAX_BARS = 120;
 
 const SERIES = [
     { field: "additions", label: "Additions", color: "var(--success)" },
@@ -144,7 +148,10 @@ export function HistoryChart({ rows }: { rows: readonly HistoryChartRow[] }) {
         const growBar = (phaseShift: number) =>
             entrance((context) => ({
                 ...barGrow,
-                delay: context.datumIndex * perBarDelay + phaseShift,
+                delay:
+                    (rows.length <= BAR_WAVE_MAX_BARS
+                        ? context.datumIndex * perBarDelay
+                        : 0) + phaseShift,
             }));
 
         return defineChart(

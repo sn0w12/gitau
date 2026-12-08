@@ -50,6 +50,7 @@ function renderView({
                 selectedChangeId={null}
                 selectedCommitId={selectedCommitId}
                 selectedStashId={null}
+                historyVisited={tab === "history"}
                 dispatch={() => {}}
             />
         </TabContext.Provider>

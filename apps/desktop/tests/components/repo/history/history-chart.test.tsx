@@ -30,12 +30,12 @@ const rows = [
 
 // The renderer strips its per-mark attributes once the entrance settles, so
 // geometry assertions have to wait for it.
-function mount() {
+function mount(chartRows = rows) {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
     act(() => {
-        root.render(<HistoryChart rows={rows} />);
+        root.render(<HistoryChart rows={chartRows} />);
     });
     return {
         container,
@@ -209,6 +209,26 @@ describe("HistoryChart", () => {
         // The area and line are `motion: false`: the renderer grows paths from
         // the value axis, which is the down-up reveal the CSS wipe replaces.
         expect(roles).toEqual(new Set(["bar"]));
+
+        unmount();
+    });
+
+    it("grows dense charts to full-height bars", async () => {
+        const dense = Array.from({ length: 150 }, (_, index) => ({
+            label: `B${index}`,
+            additions: index + 1,
+            deletions: 1,
+            commits: 1,
+        }));
+        const { container, settle, unmount } = mount(dense);
+
+        await settle();
+
+        const additions = marks(container, "var(--success)");
+        expect(additions).toHaveLength(dense.length);
+        expect(
+            additions.filter((rect) => geometry(rect).height > 0).length
+        ).toBe(dense.length);
 
         unmount();
     });

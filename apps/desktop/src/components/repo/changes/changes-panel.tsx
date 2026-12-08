@@ -16,6 +16,7 @@ import {
 import {
     memo,
     useCallback,
+    useDeferredValue,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -50,7 +51,6 @@ import { useRepoPath } from "@/hooks/repositories/use-repo-path";
 import { useRevealInFileManager } from "@/hooks/repositories/use-reveal-in-file-manager";
 import { useWindowedRows } from "@/hooks/use-windowed-rows";
 import type { StatusEntry } from "@/lib/backend/protocol";
-import { EASE_SNAPPY } from "@/lib/motion";
 
 import { Badge } from "../../ui/badge";
 import { ScrollArea } from "../../ui/scroll-area";
@@ -68,6 +68,14 @@ function changePath(changeId: string): string {
 // staged/unstaged row id for the worktree diff.
 function selectIdFor(entry: StatusEntry): string {
     return entry.kind === "conflicted" ? `conflict:${entry.path}` : entry.id;
+}
+
+function matchesFilter(entry: StatusEntry, filter: string): boolean {
+    return (
+        !filter ||
+        entry.path.toLowerCase().includes(filter) ||
+        (entry.oldPath?.toLowerCase().includes(filter) ?? false)
+    );
 }
 
 function stashRequestFor(targets: StatusEntry[]) {
@@ -139,6 +147,10 @@ export function ChangesPanel({
         () => status.data?.entries ?? [],
         [status.data?.entries]
     );
+    // A repo switch can mount with this snapshot already cached, and filling
+    // hundreds of rows in that click blocks the tab change. Render the rows a
+    // transition later so the panel chrome paints first.
+    const deferredEntries = useDeferredValue(entries);
 
     // Stage or unstage rewrites the row id's side prefix (`worktree:p` to
     // `index:p`), so the exact id stops matching and the moved row loses its
@@ -151,12 +163,15 @@ export function ChangesPanel({
             (entry) =>
                 entry.id === selectedId || selectIdFor(entry) === selectedId
         );
-    const isSelected = (entry: StatusEntry) =>
-        selectedId === entry.id ||
-        selectedId === selectIdFor(entry) ||
-        (selectedPath !== null &&
-            !selectedIdPresent &&
-            entry.path === selectedPath);
+    const isSelected = useCallback(
+        (entry: StatusEntry) =>
+            selectedId === entry.id ||
+            selectedId === selectIdFor(entry) ||
+            (selectedPath !== null &&
+                !selectedIdPresent &&
+                entry.path === selectedPath),
+        [selectedId, selectedPath, selectedIdPresent]
+    );
 
     // Row callbacks must keep identity across renders or the memoized rows
     // re-render on every selection; refs carry the values that change and
@@ -178,23 +193,32 @@ export function ChangesPanel({
     }, [status.data]);
 
     const [filter, setFilter] = useState("");
+    const deferredFilter = useDeferredValue(filter);
     const [stashRequest, setStashRequest] = useState<{
         paths?: string[];
         defaultIncludeUntracked: boolean;
     } | null>(null);
     const [stagedOpen, setStagedOpen] = useState(true);
     const [changesOpen, setChangesOpen] = useState(true);
-    const normalizedFilter = filter.trim().toLowerCase();
-    const matches = (entry: StatusEntry) =>
-        !normalizedFilter ||
-        entry.path.toLowerCase().includes(normalizedFilter) ||
-        (entry.oldPath?.toLowerCase().includes(normalizedFilter) ?? false);
+    const normalizedFilter = deferredFilter.trim().toLowerCase();
 
-    const stagedEntries = entries.filter(
-        (entry) => entry.side === "index" && matches(entry)
+    const stagedEntries = useMemo(
+        () =>
+            deferredEntries.filter(
+                (entry) =>
+                    entry.side === "index" &&
+                    matchesFilter(entry, normalizedFilter)
+            ),
+        [deferredEntries, normalizedFilter]
     );
-    const unstagedEntries = entries.filter(
-        (entry) => entry.side === "worktree" && matches(entry)
+    const unstagedEntries = useMemo(
+        () =>
+            deferredEntries.filter(
+                (entry) =>
+                    entry.side === "worktree" &&
+                    matchesFilter(entry, normalizedFilter)
+            ),
+        [deferredEntries, normalizedFilter]
     );
 
     // Row checkboxes; ids are side-prefixed, so an entry moving between
@@ -727,7 +751,7 @@ function VirtualChangeRows({
         if (!row) return;
         const height = row.getBoundingClientRect().height;
         if (height > 0 && height !== rowHeight) setRowHeight(height);
-    }, [rowHeight, start, end]);
+    }, [rowHeight]);
 
     return (
         <div
@@ -801,31 +825,20 @@ const ChangeRow = memo(function ChangeRow({
     const reducedMotion = useReducedMotion();
     const { enabled, openInEditor } = useOpenInEditor();
     const revealInFileManager = useRevealInFileManager();
-    const [hovered, setHovered] = useState(false);
     const row = (
         <div
             role="option"
             aria-selected={selected}
             data-selected={selected || undefined}
             onClick={() => onSelect(entry)}
-            onPointerEnter={() => setHovered(true)}
-            onPointerLeave={() => setHovered(false)}
-            className="relative flex w-full cursor-pointer items-center justify-between px-1 py-0.5 hover:bg-accent data-selected:bg-accent/64"
+            className="group/row relative flex w-full cursor-pointer items-center justify-between px-1 py-0.5 hover:bg-accent data-selected:bg-accent/64"
         >
             <span
                 aria-hidden="true"
                 data-slot="selected-change-indicator"
                 className="pointer-events-none absolute top-1/2 left-0 -translate-y-1/2"
             >
-                <motion.span
-                    className="block w-0.5 rounded-r-full bg-primary"
-                    initial={false}
-                    animate={{
-                        height: selected ? 10 : hovered ? 4 : 0,
-                        opacity: selected || hovered ? 1 : 0,
-                    }}
-                    transition={{ duration: 0.1, ease: EASE_SNAPPY }}
-                />
+                <span className="block h-0 w-0.5 rounded-r-full bg-primary opacity-0 transition-[height,opacity] duration-100 ease-snappy group-hover/row:h-1 group-hover/row:opacity-100 group-data-[selected]/row:h-2.5 group-data-[selected]/row:opacity-100 motion-reduce:transition-none" />
             </span>
             <div className="flex min-w-0 items-center gap-1">
                 <ChangeIcon change={entry.kind} className="shrink-0" />
