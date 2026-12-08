@@ -10,7 +10,6 @@ vi.mock("@/components/repo/history/history-chart-loader", () => ({
     loadHistoryChart,
 }));
 vi.mock("@/lib/backend/queries/font-queries", () => ({ systemFontsQuery }));
-vi.mock("@/routes/settings-page", () => ({ SettingsPage: () => null }));
 
 import type { AppServices } from "@/lib/bootstrap/app-runtime";
 import { scheduleStartupWarmups } from "@/lib/bootstrap/startup-warmups";

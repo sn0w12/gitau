@@ -336,6 +336,184 @@ export function ComboboxList({
     );
 }
 
+export interface ComboboxVirtualizer {
+    readonly count: number;
+    scrollToIndex: (
+        index: number,
+        options?: { align?: "start" | "end" }
+    ) => void;
+}
+
+const VIRTUALIZE_FROM = 100;
+const FALLBACK_VIEWPORT_HEIGHT = 368;
+
+function useVirtualRows(
+    count: number,
+    itemSize: number,
+    overscan: number,
+    viewportRef: React.RefObject<HTMLDivElement | null>,
+    resetKey: unknown
+): {
+    rows: { index: number; start: number }[];
+    totalSize: number;
+    scrollToIndex: ComboboxVirtualizer["scrollToIndex"];
+} {
+    const [scrollTop, setScrollTop] = React.useState(0);
+    const [viewportHeight, setViewportHeight] = React.useState(
+        FALLBACK_VIEWPORT_HEIGHT
+    );
+    const previousResetKey = React.useRef(resetKey);
+
+    React.useEffect(() => {
+        if (previousResetKey.current === resetKey) return;
+        previousResetKey.current = resetKey;
+        setScrollTop(0);
+        const element = viewportRef.current;
+        if (element) element.scrollTop = 0;
+    }, [resetKey, viewportRef]);
+
+    React.useEffect(() => {
+        const element = viewportRef.current;
+        if (!element) return;
+        const measure = () => {
+            setScrollTop(element.scrollTop);
+            setViewportHeight(element.clientHeight || FALLBACK_VIEWPORT_HEIGHT);
+        };
+        measure();
+        element.addEventListener("scroll", measure, { passive: true });
+        const observer =
+            typeof ResizeObserver === "undefined"
+                ? null
+                : new ResizeObserver(measure);
+        observer?.observe(element);
+        return () => {
+            element.removeEventListener("scroll", measure);
+            observer?.disconnect();
+        };
+    }, [viewportRef]);
+
+    const first = Math.min(
+        count,
+        Math.max(0, Math.floor(scrollTop / itemSize) - overscan)
+    );
+    const visible = Math.ceil(viewportHeight / itemSize);
+    const last = Math.min(count, first + visible + overscan * 2);
+    const rows: { index: number; start: number }[] = [];
+    for (let index = first; index < last; index += 1) {
+        rows.push({ index, start: index * itemSize });
+    }
+
+    const scrollToIndex = React.useCallback<
+        ComboboxVirtualizer["scrollToIndex"]
+    >(
+        (index, options) => {
+            const element = viewportRef.current;
+            if (!element) return;
+            const height = element.clientHeight || FALLBACK_VIEWPORT_HEIGHT;
+            element.scrollTop =
+                options?.align === "start"
+                    ? index * itemSize
+                    : Math.max(0, (index + 1) * itemSize - height);
+            setScrollTop(element.scrollTop);
+        },
+        [itemSize, viewportRef]
+    );
+
+    return { rows, totalSize: count * itemSize, scrollToIndex };
+}
+
+/**
+ * List for `items`-prop comboboxes with thousands of entries. Pair with
+ * `virtualized` on the root. Short lists render every row; long ones mount
+ * only the rows in view, so opening the popup does not pay for every entry.
+ */
+export function ComboboxVirtualList<T>({
+    virtualizerRef,
+    estimateSize,
+    overscan = 8,
+    renderItem,
+}: {
+    virtualizerRef?: React.Ref<ComboboxVirtualizer>;
+    estimateSize: number;
+    overscan?: number;
+    renderItem: (item: T, index: number) => React.ReactNode;
+}): React.ReactElement {
+    const items = ComboboxPrimitive.useFilteredItems<T>();
+    const viewportRef = React.useRef<HTMLDivElement | null>(null);
+    const virtualize = items.length > VIRTUALIZE_FROM;
+    const { rows, totalSize, scrollToIndex } = useVirtualRows(
+        items.length,
+        estimateSize,
+        overscan,
+        viewportRef,
+        items
+    );
+
+    React.useImperativeHandle(
+        virtualizerRef,
+        () => ({ count: items.length, scrollToIndex }),
+        [items.length, scrollToIndex]
+    );
+
+    return (
+        <ScrollArea
+            overscrollContain
+            scrollbarGutter
+            scrollFade
+            viewportRef={viewportRef}
+        >
+            <ComboboxPrimitive.List
+                className="not-empty:scroll-py-1 not-empty:px-1 not-empty:py-1 in-data-has-overflow-y:pe-3"
+                data-slot="combobox-list"
+            >
+                {virtualize ? (
+                    <div
+                        role="presentation"
+                        className="relative w-full"
+                        style={{ height: totalSize }}
+                    >
+                        {rows.map(({ index, start }) => {
+                            const item = items[index];
+                            if (item === undefined) return null;
+                            return (
+                                <ComboboxItem
+                                    key={index}
+                                    aria-posinset={index + 1}
+                                    aria-setsize={items.length}
+                                    index={index}
+                                    value={item}
+                                    style={{
+                                        position: "absolute",
+                                        top: 0,
+                                        left: 0,
+                                        width: "100%",
+                                        height: estimateSize,
+                                        transform: `translateY(${start}px)`,
+                                    }}
+                                >
+                                    {renderItem(item, index)}
+                                </ComboboxItem>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    items.map((item, index) => (
+                        <ComboboxItem
+                            key={index}
+                            aria-posinset={index + 1}
+                            aria-setsize={items.length}
+                            index={index}
+                            value={item}
+                        >
+                            {renderItem(item, index)}
+                        </ComboboxItem>
+                    ))
+                )}
+            </ComboboxPrimitive.List>
+        </ScrollArea>
+    );
+}
+
 export function ComboboxClear({
     className,
     ...props

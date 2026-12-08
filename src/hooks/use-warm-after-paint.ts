@@ -23,3 +23,21 @@ export function useWarmAfterPaint(): boolean {
 
     return warm;
 }
+
+/** Flips once the first frame has painted, without waiting for idle time. */
+export function useAfterPaint(): boolean {
+    const [painted, setPainted] = useState(false);
+
+    useEffect(() => {
+        let second = 0;
+        const first = requestAnimationFrame(() => {
+            second = requestAnimationFrame(() => setPainted(true));
+        });
+        return () => {
+            cancelAnimationFrame(first);
+            cancelAnimationFrame(second);
+        };
+    }, []);
+
+    return painted;
+}

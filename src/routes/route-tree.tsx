@@ -30,6 +30,7 @@ import { associateTabWithRepoPath, setTabTitle } from "@/stores/app-store";
 import { getEntryByRepoId } from "@/stores/repository-store";
 
 import { HomePage } from "./home-page";
+import { SettingsPage as SettingsPageComponent } from "./settings-page";
 
 function timedPage<P extends object>(name: string, Page: ComponentType<P>) {
     function TimedPage(props: P) {
@@ -39,10 +40,7 @@ function timedPage<P extends object>(name: string, Page: ComponentType<P>) {
     return TimedPage;
 }
 
-const SettingsPage = timedPage(
-    "settings",
-    lazyRouteComponent(() => import("@/routes/settings-page"), "SettingsPage")
-);
+const SettingsPage = timedPage("settings", SettingsPageComponent);
 const AccountPage = timedPage(
     "account",
     lazyRouteComponent(() => import("@/routes/account-page"), "AccountPage")

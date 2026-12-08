@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from "@testing-library/react";
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -125,12 +131,20 @@ function initialize(overrides: Partial<SettingsValues> = {}): void {
     });
 }
 
-function renderPage(): ReturnType<typeof render> {
-    return render(
+async function renderPage(): Promise<ReturnType<typeof render>> {
+    const view = render(
         <TabContext.Provider value="test-tab">
             <SettingsPage />
         </TabContext.Provider>
     );
+    await waitFor(() => {
+        expect(
+            view.container.querySelector(
+                '[data-slot="setting-control"] > :not([aria-hidden="true"])'
+            )
+        ).not.toBeNull();
+    });
+    return view;
 }
 
 describe("SettingsPage", () => {
@@ -144,8 +158,8 @@ describe("SettingsPage", () => {
         cleanup();
     });
 
-    it("renders visible settings and excludes hidden ones", () => {
-        const { container } = renderPage();
+    it("renders visible settings and excludes hidden ones", async () => {
+        const { container } = await renderPage();
 
         expect(
             screen.getByText("Close repository with last tab")
@@ -155,8 +169,8 @@ describe("SettingsPage", () => {
         expect(container.textContent).not.toContain("Pinned");
     });
 
-    it("renders the editor command as a text input", () => {
-        const { container } = renderPage();
+    it("renders the editor command as a text input", async () => {
+        const { container } = await renderPage();
 
         expect(screen.getByText("Editor command")).toBeDefined();
         const input = container.querySelector(
@@ -166,8 +180,8 @@ describe("SettingsPage", () => {
         expect((input as HTMLInputElement).value).toBe("");
     });
 
-    it("maps each setting kind to its control", () => {
-        const { container } = renderPage();
+    it("maps each setting kind to its control", async () => {
+        const { container } = await renderPage();
 
         // boolean -> switch (Base UI renders a span[role=switch])
         expect(container.querySelector('[role="switch"]')).not.toBeNull();
@@ -177,8 +191,8 @@ describe("SettingsPage", () => {
         expect(screen.getByText("T")).toBeDefined();
     });
 
-    it("switches between schema tabs", () => {
-        const { container } = renderPage();
+    it("switches between schema tabs", async () => {
+        const { container } = await renderPage();
 
         // Only the active panel is mounted; General starts active.
         expect(
@@ -187,14 +201,16 @@ describe("SettingsPage", () => {
 
         fireEvent.click(screen.getByText("Appearance"));
 
-        expect(
-            container.querySelector('[data-slot="select-trigger"]')
-        ).not.toBeNull();
+        await waitFor(() => {
+            expect(
+                container.querySelector('[data-slot="select-trigger"]')
+            ).not.toBeNull();
+        });
         expect(screen.queryByText("Close repository with last tab")).toBeNull();
     });
 
-    it("writes through the typed store when a boolean is toggled", () => {
-        const { container } = renderPage();
+    it("writes through the typed store when a boolean is toggled", async () => {
+        const { container } = await renderPage();
 
         const toggle = container.querySelector('[role="switch"]');
         if (!toggle) throw new Error("switch not rendered");
@@ -203,8 +219,8 @@ describe("SettingsPage", () => {
         expect(getSetting("closeRepoWithLastTab")).toBe(false);
     });
 
-    it("filters settings by label across tabs", () => {
-        renderPage();
+    it("filters settings by label across tabs", async () => {
+        await renderPage();
 
         fireEvent.change(screen.getByLabelText("Search settings"), {
             target: { value: "editor" },
@@ -214,8 +230,8 @@ describe("SettingsPage", () => {
         expect(screen.queryByText("Close repository with last tab")).toBeNull();
     });
 
-    it("filters settings by description", () => {
-        renderPage();
+    it("filters settings by description", async () => {
+        await renderPage();
 
         fireEvent.change(screen.getByLabelText("Search settings"), {
             target: { value: "Closes the repo." },
@@ -227,22 +243,24 @@ describe("SettingsPage", () => {
         expect(screen.queryByText("Editor command")).toBeNull();
     });
 
-    it("filters settings by their active value", () => {
+    it("filters settings by their active value", async () => {
         initialize({ theme: "dark" });
-        const { container } = renderPage();
+        const { container } = await renderPage();
 
         fireEvent.change(screen.getByLabelText("Search settings"), {
             target: { value: "dark" },
         });
 
-        expect(screen.getByText("Dark")).toBeDefined();
+        await waitFor(() => {
+            expect(screen.getByText("Dark")).toBeDefined();
+        });
         expect(
             container.querySelector('[data-slot="select-trigger"]')
         ).not.toBeNull();
     });
 
-    it("skips hidden settings and reports no matches", () => {
-        renderPage();
+    it("skips hidden settings and reports no matches", async () => {
+        await renderPage();
 
         fireEvent.change(screen.getByLabelText("Search settings"), {
             target: { value: "pinned" },
@@ -252,8 +270,8 @@ describe("SettingsPage", () => {
         expect(screen.getByText(/No settings match "pinned"/)).toBeDefined();
     });
 
-    it("clears the query when a tab is selected", () => {
-        renderPage();
+    it("clears the query when a tab is selected", async () => {
+        await renderPage();
         const search = screen.getByLabelText(
             "Search settings"
         ) as HTMLInputElement;

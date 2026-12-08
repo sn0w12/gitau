@@ -12,7 +12,6 @@ type StartupWarmup = (services: AppServices) => void;
  */
 const WARMUPS: readonly StartupWarmup[] = [
     () => void loadHistoryChart(),
-    () => void import("@/routes/settings-page"),
     (services) => {
         void services.queryClient.query(
             systemFontsQuery({ backend: services.backend })

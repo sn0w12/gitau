@@ -20,7 +20,7 @@ export function SettingsSectionCard({
     if (settings.length === 0) return null;
 
     return (
-        <FramePanel>
+        <FramePanel className="[contain-intrinsic-size:auto_22rem] [content-visibility:auto]">
             {tabLabel && (
                 <p className="pb-1 text-xs text-muted-foreground">{tabLabel}</p>
             )}

@@ -58,19 +58,37 @@ async function openList(): Promise<void> {
 
 describe("FontControl", () => {
     beforeEach(() => {
-        backend.fonts.list.mockClear();
+        backend.fonts.list.mockReset();
+        backend.fonts.list.mockImplementation(async () => ({
+            ok: true as const,
+            value: ["Segoe UI", "Cascadia Code"],
+        }));
     });
 
     afterEach(() => {
         cleanup();
     });
 
-    it("shows the selected family in its own typeface", () => {
+    it("shows the selected family in its own typeface on focus", () => {
         renderControl();
         const input = screen.getByLabelText("Font family") as HTMLInputElement;
 
         expect(input.value).toBe("Inter Variable");
+        expect(input.style.fontFamily).toBe("");
+
+        fireEvent.focus(input);
         expect(input.style.fontFamily).toContain("Inter Variable");
+    });
+
+    it("does not fetch installed fonts until the list opens", async () => {
+        renderControl();
+        expect(backend.fonts.list).not.toHaveBeenCalled();
+
+        await openList();
+        await waitFor(() => {
+            expect(screen.getByText("Segoe UI")).toBeDefined();
+        });
+        expect(backend.fonts.list).toHaveBeenCalledTimes(1);
     });
 
     it("lists installed fonts alongside the bundled ones", async () => {
@@ -85,6 +103,20 @@ describe("FontControl", () => {
 
         const item = screen.getByText("Cascadia Code");
         expect(item.style.fontFamily).toContain("Cascadia Code");
+    });
+
+    it("mounts a window of a large font list instead of every row", async () => {
+        backend.fonts.list.mockResolvedValueOnce({
+            ok: true as const,
+            value: Array.from({ length: 5000 }, (_, index) => `Font ${index}`),
+        });
+        renderControl();
+        await openList();
+
+        await waitFor(() => {
+            expect(screen.getByText("Font 0")).toBeDefined();
+        });
+        expect(screen.getAllByRole("option").length).toBeLessThan(100);
     });
 
     it("filters the list by the typed query", async () => {
