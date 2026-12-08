@@ -19,7 +19,6 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSetting } from "@/hooks/settings/use-setting";
-import { useAfterPaint } from "@/hooks/use-warm-after-paint";
 import { FONT_SETTINGS } from "@/lib/fonts";
 import type { VisibleSettingDefinition } from "@/lib/settings/schema";
 import type { SettingKey } from "@/lib/settings/settings.generated";
@@ -36,7 +35,6 @@ export function SettingField({
     // `definition.key` is schema-verified at runtime; the cast ties the
     // generic hook to the generated key union.
     const { value, setValue } = useSetting(definition.key as SettingKey);
-    const painted = useAfterPaint();
 
     return (
         <Field
@@ -57,22 +55,11 @@ export function SettingField({
                 className="flex shrink-0 justify-end"
                 data-slot="setting-control"
             >
-                {painted ? (
-                    <SettingControl
-                        definition={definition}
-                        value={value as boolean | number | string}
-                        onChange={(next) => setValue(next)}
-                    />
-                ) : (
-                    <div
-                        aria-hidden="true"
-                        className={
-                            definition.kind === "boolean"
-                                ? "h-4.5 w-8"
-                                : "h-7.5 w-56"
-                        }
-                    />
-                )}
+                <SettingControl
+                    definition={definition}
+                    value={value as boolean | number | string}
+                    onChange={(next) => setValue(next)}
+                />
             </div>
         </Field>
     );
