@@ -132,6 +132,30 @@ ${code}`;
     };
 }
 
+const repoNodeModules = fileURLToPath(
+    new URL("../../node_modules/", import.meta.url)
+);
+
+// The workspace hoists dependencies to the repo root while Vite's root is
+// apps/desktop. The alias covers bundled URLs; the middleware covers the raw
+// /node_modules/* requests index.html makes in dev.
+function hoistedNodeModules(): Plugin {
+    const prefix = "/node_modules/";
+    const root = repoNodeModules.replaceAll("\\", "/").replace(/\/+$/, "");
+    return {
+        name: "gitau:hoisted-node-modules",
+        configureServer(server) {
+            server.middlewares.use((request, _response, next) => {
+                const url = request.url ?? "";
+                if (url.startsWith(prefix)) {
+                    request.url = `/@fs/${root}/${url.slice(prefix.length)}`;
+                }
+                next();
+            });
+        },
+    };
+}
+
 function buildCommit(): string {
     const sha = process.env.GITHUB_SHA;
     if (sha) return sha.slice(0, 7);
@@ -150,14 +174,22 @@ const config = defineConfig({
         __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
     },
     resolve: {
-        alias: {
-            "@": fileURLToPath(new URL("./src", import.meta.url)),
-        },
+        alias: [
+            {
+                find: "@",
+                replacement: fileURLToPath(new URL("./src", import.meta.url)),
+            },
+            {
+                find: /^\/node_modules\//,
+                replacement: repoNodeModules,
+            },
+        ],
     },
     plugins: [
         tailwindcss(),
         babel({ presets: [reactCompilerPreset()] }),
         viteReact(),
+        hoistedNodeModules(),
         reactScan(),
     ],
     server: {

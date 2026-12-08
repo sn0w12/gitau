@@ -27,14 +27,10 @@ jobs:
               with:
                   filters: |
                       frontend:
-                        - 'src/**'
-                        - 'tests/**'
+                        - 'apps/desktop/**'
+                        - 'apps/mcp/**'
                         - 'package.json'
                         - 'package-lock.json'
-                        - 'vite.config.ts'
-                        - 'tsconfig.json'
-                        - 'index.html'
-                        - 'components.json'
                         - '.oxfmtrc.json'
                         - '.oxlintrc.json'
                         - '.github/workflows/ci.yml'

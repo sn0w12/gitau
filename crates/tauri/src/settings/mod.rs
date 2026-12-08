@@ -18,9 +18,9 @@ pub use store::{SettingsError, SettingsStore};
 
 /// Path of the checked-in generated TypeScript contract, relative to this
 /// crate's manifest dir.
-pub const GENERATED_TS_PATH: &str = "../../src/lib/settings/settings.generated.ts";
+pub const GENERATED_TS_PATH: &str = "../../apps/desktop/src/lib/settings/settings.generated.ts";
 
-/// Emits the exact contents of `src/lib/settings/settings.generated.ts`.
+/// Emits the exact contents of `apps/desktop/src/lib/settings/settings.generated.ts`.
 /// Driven entirely by the builtin schema so the frontend contract cannot
 /// drift from the Rust source of truth.
 pub fn typescript_contract() -> String {

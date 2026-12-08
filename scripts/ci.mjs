@@ -141,14 +141,9 @@ export const GATES = [
 
 const CHANGE_SCOPES = {
     web: [
-        "src/",
-        "tests/",
+        "apps/",
         "package.json",
         "package-lock.json",
-        "vite.config.ts",
-        "tsconfig.json",
-        "index.html",
-        "components.json",
         ".oxfmtrc.json",
         ".oxlintrc.json",
     ],

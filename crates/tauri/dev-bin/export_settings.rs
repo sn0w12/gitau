@@ -1,5 +1,5 @@
 //! Regenerates the frontend settings contract at
-//! `src/lib/settings/settings.generated.ts` from the builtin schema.
+//! `apps/desktop/src/lib/settings/settings.generated.ts` from the builtin schema.
 //!
 //! Usage: `cargo run -p gitau --bin export_settings --features devtools`
 //!

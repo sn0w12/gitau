@@ -39,7 +39,7 @@ the new process uses a `-<pid>` suffix instead of sharing it.
 ## Layout
 
 ```text
-mcp/gitau/
+apps/mcp/
   src/
     index.ts                 MCP entry and tool registration
     config.ts                repo root and data root
@@ -71,13 +71,13 @@ TypeScript runs directly on Node 24. There is no build step.
 ## Setup
 
 ```sh
-npm install --prefix mcp/gitau
+npm install
 ```
 
 Register it with OpenCode from the repository root:
 
 ```sh
-opencode mcp add gitau -- node mcp/gitau/src/index.ts
+opencode mcp add gitau -- node apps/mcp/src/index.ts
 ```
 
 The repository already contains that registration in `opencode.json`.
@@ -184,5 +184,5 @@ stop({ removeData: true })
 - Smoke test:
 
     ```sh
-    node mcp/gitau/test-client.ts
+    node apps/mcp/test-client.ts
     ```

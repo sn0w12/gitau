@@ -4,6 +4,8 @@
 
 gitau is a cross-platform Git desktop client: a Tauri 3 (alpha) shell (Rust workspace) plus a React 19 frontend. Git work happens entirely in Rust (libgit2 + gitoxide); the frontend never shells out to the git CLI.
 
+The repo is an npm workspace: `apps/desktop/` is the Vite frontend and Tauri build target, `apps/mcp/` is the MCP harness, and the root `package.json` owns the shared tooling and scripts.
+
 - `crates/git/` is the pure-Rust git engine library: status, diff, history, remotes, mutations; dual engines (`git2` 0.21 as reference/mutation engine, `gix` 0.87 for fast reads).
 - `crates/highlight/` owns syntect grammar and theme handling for diff sections and markdown fences.
 - `crates/icons/` owns remote owner icon caching and worktree image sniffing.
@@ -15,38 +17,39 @@ gitau is a cross-platform Git desktop client: a Tauri 3 (alpha) shell (Rust work
 ## Architecture and data flow
 
 ```
-React UI (src/)
-  → BackendClient (src/lib/backend/transport/client.ts)   ← wraps generated command client
-    → invokeCommand (src/lib/backend/transport/invoke.ts) → Tauri IPC
+React UI (apps/desktop/src/)
+  → BackendClient (apps/desktop/src/lib/backend/transport/client.ts)   ← wraps generated command client
+    → invokeCommand (apps/desktop/src/lib/backend/transport/invoke.ts) → Tauri IPC
       → #[tauri::command] fns (crates/tauri/src/commands/) → Backend facade (crates/git/src/application/backend.rs)
         → engines/git2 | engines/gix → repository on disk
 ```
 
-- Frontend state: TanStack Store singletons in `src/stores/` (not zustand/redux), each exporting a `store` const, plain action functions, and selectors. Data fetching: TanStack Query v5. Routing: TanStack Router, one memory-history router per app tab, each built from a fresh route tree (`src/routes/route-tree.tsx:createTabRouteTree`) because routers mutate their route nodes. Never share or cache route trees. Hidden tabs stay mounted via React `<Activity>` boundaries (`src/components/active-tab-host.tsx`).
+- Frontend state: TanStack Store singletons in `apps/desktop/src/stores/` (not zustand/redux), each exporting a `store` const, plain action functions, and selectors. Data fetching: TanStack Query v5. Routing: TanStack Router, one memory-history router per app tab, each built from a fresh route tree (`apps/desktop/src/routes/route-tree.tsx:createTabRouteTree`) because routers mutate their route nodes. Never share or cache route trees. Hidden tabs stay mounted via React `<Activity>` boundaries (`apps/desktop/src/components/active-tab-host.tsx`).
 - Result discipline: every `BackendClient` method returns `Result<T> = {ok:true,value} | {ok:false,error}` and never rejects. Unwrap with `expectOk()` only at react-query boundaries (queryFn / mutation callbacks).
 - Backend errors: `GitError` enum (`crates/git/src/error/mod.rs`, thiserror, no anyhow) serializes to `{code, message, retryable, detail}` with stable camelCase codes; commands return `CommandResult<T> = Result<T, SerializedError>`. Long ops take a `CancellationToken`; cancel explicitly with `git_cancel_operation`.
-- Mutations: the shared `useRepoWrite` hook sends `expectedGeneration` from the snapshot query (optimistic concurrency vs backend generation counter); invalidation goes through centralized scopes in `src/lib/backend/mutations/invalidation.ts`. No optimistic writes to status/history; the backend is source of truth.
-- Push invalidation: the backend emits the `repository-invalidated` Tauri event, listened once in `src/components/providers/app-services-provider.tsx`, which marks diff sessions stale and invalidates all repo data.
-- Streaming diff: `git_open_diff` returns an operation id and pumps events over a Tauri `Channel<DiffEvent>`; session lifecycle in `src/lib/backend/streams/diff-session*.ts`.
+- Mutations: the shared `useRepoWrite` hook sends `expectedGeneration` from the snapshot query (optimistic concurrency vs backend generation counter); invalidation goes through centralized scopes in `apps/desktop/src/lib/backend/mutations/invalidation.ts`. No optimistic writes to status/history; the backend is source of truth.
+- Push invalidation: the backend emits the `repository-invalidated` Tauri event, listened once in `apps/desktop/src/components/providers/app-services-provider.tsx`, which marks diff sessions stale and invalidates all repo data.
+- Streaming diff: `git_open_diff` returns an operation id and pumps events over a Tauri `Channel<DiffEvent>`; session lifecycle in `apps/desktop/src/lib/backend/streams/diff-session*.ts`.
 
 ## Key directories
 
-| Path                    | Purpose                                                                                                                                                                                                           |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/stores/`           | TanStack Store singletons: `app-store` (tabs), `repository-store` (repos keyed by durable path), `settings-store`, `operation-store` (op lifecycle), `theme-store`, `tab-runtime` (per-tab non-persisted runtime) |
-| `src/lib/`              | Framework-free core: `backend/` (whole Rust bridge, generated `protocol.ts` + `transport/commands.generated.ts`), `routing/`, `bootstrap/`, `diff/`, `settings/settings.generated.ts` (generated)                 |
-| `src/hooks/`            | One concern per file, kebab-case `use-*.ts` (e.g. `hooks/repositories/use-repository-queries.ts`)                                                                                                                 |
-| `src/contexts/`         | Minimal: services, per-tab id, promise-queued confirm dialog, tab title                                                                                                                                           |
-| `src/components/`       | Feature folders (`repo/`, `diff/`, `settings/`, `titlebar/`) + generic `ui/` primitives (shadcn/coss over Base UI)                                                                                                |
-| `src/routes/`           | Page components + `route-tree.tsx`                                                                                                                                                                                |
-| `crates/git/src/`       | `api/` (DTOs), `application/backend.rs` (facade), `domain/`, `engines/{git2,gix}/`, `error/`, `runtime/` (scheduler/cache/watcher/cancellation), `streaming/`                                                     |
-| `crates/highlight/src/` | Syntect grammar and theme registry, snippet highlighter, chunked section highlighter over a neutral line model                                                                                                    |
-| `crates/icons/src/`     | Remote owner icon resolution and disk cache, HTTP fetcher, image sniffing and data-URL encoding                                                                                                                   |
-| `crates/language/src/`  | Linguist-style classifier and color table, worktree byte-share walk, sample corpus                                                                                                                                |
-| `crates/fs-util/src/`   | Atomic writes, filesystem-safe cache keys, and FNV hashing                                                                                                                                                        |
-| `crates/contract/`      | Source parser and emitter for `protocol.ts` and `transport/commands.generated.ts`; the freshness and reachability tests live here                                                                                 |
-| `crates/tauri/src/`     | `lib.rs` (builder + command registration), `state.rs`, `commands/*`, `session.rs`, `settings/`                                                                                                                    |
-| `tests/`                | Vitest suite mirroring `src/`: `lib/`, `stores/`, `components/`, `hooks/`                                                                                                                                         |
+| Path                           | Purpose                                                                                                                                                                                                           |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/desktop/src/stores/`     | TanStack Store singletons: `app-store` (tabs), `repository-store` (repos keyed by durable path), `settings-store`, `operation-store` (op lifecycle), `theme-store`, `tab-runtime` (per-tab non-persisted runtime) |
+| `apps/desktop/src/lib/`        | Framework-free core: `backend/` (whole Rust bridge, generated `protocol.ts` + `transport/commands.generated.ts`), `routing/`, `bootstrap/`, `diff/`, `settings/settings.generated.ts` (generated)                 |
+| `apps/desktop/src/hooks/`      | One concern per file, kebab-case `use-*.ts` (e.g. `repositories/use-repository-queries.ts`)                                                                                                                       |
+| `apps/desktop/src/contexts/`   | Minimal: services, per-tab id, promise-queued confirm dialog, tab title                                                                                                                                           |
+| `apps/desktop/src/components/` | Feature folders (`repo/`, `diff/`, `settings/`, `titlebar/`) + generic `ui/` primitives (shadcn/coss over Base UI)                                                                                                |
+| `apps/desktop/src/routes/`     | Page components + `route-tree.tsx`                                                                                                                                                                                |
+| `apps/desktop/tests/`          | Vitest suite mirroring `apps/desktop/src/`: `lib/`, `stores/`, `components/`, `hooks/`                                                                                                                            |
+| `apps/mcp/src/`                | MCP harness: isolated app launch, CDP UI driver, React Scan and telemetry tools                                                                                                                                   |
+| `crates/git/src/`              | `api/` (DTOs), `application/backend.rs` (facade), `domain/`, `engines/{git2,gix}/`, `error/`, `runtime/` (scheduler/cache/watcher/cancellation), `streaming/`                                                     |
+| `crates/highlight/src/`        | Syntect grammar and theme registry, snippet highlighter, chunked section highlighter over a neutral line model                                                                                                    |
+| `crates/icons/src/`            | Remote owner icon resolution and disk cache, HTTP fetcher, image sniffing and data-URL encoding                                                                                                                   |
+| `crates/language/src/`         | Linguist-style classifier and color table, worktree byte-share walk, sample corpus                                                                                                                                |
+| `crates/fs-util/src/`          | Atomic writes, filesystem-safe cache keys, and FNV hashing                                                                                                                                                        |
+| `crates/contract/`             | Source parser and emitter for `protocol.ts` and `transport/commands.generated.ts`; the freshness and reachability tests live here                                                                                 |
+| `crates/tauri/src/`            | `lib.rs` (builder + command registration), `state.rs`, `commands/*`, `session.rs`, `settings/`                                                                                                                    |
 
 ## Development commands
 
@@ -83,7 +86,7 @@ cargo test --workspace
 Regenerate the settings TS contract after changing the Rust settings schema:
 
 ```bash
-cargo run -p gitau --bin export_settings --features devtools   # rewrites src/lib/settings/settings.generated.ts
+cargo run -p gitau --bin export_settings --features devtools   # rewrites apps/desktop/src/lib/settings/settings.generated.ts
 cargo run -p contract --bin export_contract                    # rewrites protocol.ts and commands.generated.ts
 ```
 
@@ -116,29 +119,29 @@ Never add these:
 - Narrating what a readable guard already says, including its downstream consequence: `interactive: conclusion !== "skipped"` needs no `// A skipped check has no job, so the API 404s`. The condition is the whole story.
 - Changelog-style or speculative notes ("will be used later" prose) without a concrete contract.
 
-`///` rustdoc follows the same rule: document public API only where it adds semantics beyond the signature, such as invariants, defaults, and failure behavior; omit it when it would just restate the item name. Vendored directories (`src/components/ui/`) keep their upstream comments untouched.
+`///` rustdoc follows the same rule: document public API only where it adds semantics beyond the signature, such as invariants, defaults, and failure behavior; omit it when it would just restate the item name. Vendored directories (`apps/desktop/src/components/ui/`) keep their upstream comments untouched.
 
 When editing code whose comment you invalidate (renamed threshold, changed ladder, moved file path), fix the comment in the same change; stale why-comments are worse than none.
 
 ### TypeScript
 
-strict mode plus `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`; use `import type` for type-only imports. Alias `@/*` → `src/*`.
+strict mode plus `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`; use `import type` for type-only imports. Alias `@/*` → `apps/desktop/src/*`.
 
 ### Frontend patterns
 
 - Named-export function components everywhere (no default exports). Hooks live above any early return (fixed hook order).
-- Command names and wire args live only in the generated `src/lib/backend/transport/commands.generated.ts`; `src/lib/backend/protocol.ts` is generated too. Never hand-edit either. Every `#[tauri::command]` needs a wrapper in `client.ts`; `cargo test -p contract` fails when one is unreachable.
-- Queries via `queryOptions()` factories (`src/lib/backend/queries/repository-queries.ts`) + structured keys (`query-keys.ts`); `useQuery` hooks guard with `hasValidRepoId(repoId)` before calling the backend.
+- Command names and wire args live only in the generated `apps/desktop/src/lib/backend/transport/commands.generated.ts`; `apps/desktop/src/lib/backend/protocol.ts` is generated too. Never hand-edit either. Every `#[tauri::command]` needs a wrapper in `client.ts`; `cargo test -p contract` fails when one is unreachable.
+- Queries via `queryOptions()` factories (`apps/desktop/src/lib/backend/queries/repository-queries.ts`) + structured keys (`query-keys.ts`); `useQuery` hooks guard with `hasValidRepoId(repoId)` before calling the backend.
 - Store ownership: durable tab data → `appStore`; repo set → `repositoryStore` (keyed by path); ephemeral per-tab UI → `tab-runtime.ts`; op tracking → `operationStore`. Setters return unchanged state when nothing changed.
-- Errors surfaced via `toastError(title, error)` (`src/lib/toast-error.ts`); destructive actions go through `useConfirm()`.
+- Errors surfaced via `toastError(title, error)` (`apps/desktop/src/lib/toast-error.ts`); destructive actions go through `useConfirm()`.
 - Form controls: label through `Field` + `FieldLabel` (never hand-wire `Label htmlFor` + `id`); a dialog that submits wraps `DialogPanel` + `DialogFooter` in `<Form className="contents">` with the confirm button `type="submit"`. Dialog options that apply on confirm are `Checkbox`; settings rows that apply immediately are `Switch`.
 - Never use html titles, never use custom font sizes.
 
 ### Critical invariants
 
 - `repoId` is ephemeral/process-local; the repo path is durable. Never persist `repoId`; route loaders `throw redirect(...)` to rewrite stale persisted ids.
-- `getSetting`/`setSetting` throw before settings init; bootstrap order in `src/main.tsx` is load-bearing (settings → theme engine → render).
-- Generated files are never hand-edited: `src/lib/settings/settings.generated.ts`, `src/lib/backend/protocol.ts`, and `src/lib/backend/transport/commands.generated.ts` (freshness tests fail if stale). Don't recreate the scaffold-era `routeTree.gen.ts`; routing here is code-based.
+- `getSetting`/`setSetting` throw before settings init; bootstrap order in `apps/desktop/src/main.tsx` is load-bearing (settings → theme engine → render).
+- Generated files are never hand-edited: `apps/desktop/src/lib/settings/settings.generated.ts`, `apps/desktop/src/lib/backend/protocol.ts`, and `apps/desktop/src/lib/backend/transport/commands.generated.ts` (freshness tests fail if stale). Don't recreate the scaffold-era `routeTree.gen.ts`; routing here is code-based.
 
 ### Rust patterns
 
@@ -162,32 +165,32 @@ Every word written in this repo follows this: comments, markdown docs, commit me
 
 ## Important files
 
-- `src/main.tsx`: async bootstrap (settings → session restore → theme → render); failure renders `BootstrapError`.
+- `apps/desktop/src/main.tsx`: async bootstrap (settings → session restore → theme → render); failure renders `BootstrapError`.
 - `scripts/ci.mjs`: the gate registry and scheduler behind `just ci`. A gate's `lock` decides scheduling, `null` runs concurrently and `"cargo"` serializes on the build lock. `tests` names the runner whose output gets tallied into the passed/skipped/failed counts.
-- `src/lib/backend/transport/client.ts`: typed backend client; wraps the generated command client with ergonomic method names.
-- `src/lib/backend/protocol.manual.ts`: frontend-owned protocol shapes (session document, `SyntaxStyle`) re-exported by the generated protocol.
-- `src/lib/bootstrap/app-runtime.ts`: process-wide `{backend, queryClient}` singleton (`resetAppRuntime()` for tests).
-- `src/routes/route-tree.tsx`: per-tab route tree factory; loaders handle title/badge, repo binding, stale-id redirects.
-- `src/components/providers/app-services-provider.tsx`: context provider and sole listener of `repository-invalidated`. Must export only the component or HMR Fast Refresh breaks.
+- `apps/desktop/src/lib/backend/transport/client.ts`: typed backend client; wraps the generated command client with ergonomic method names.
+- `apps/desktop/src/lib/backend/protocol.manual.ts`: frontend-owned protocol shapes (session document, `SyntaxStyle`) re-exported by the generated protocol.
+- `apps/desktop/src/lib/bootstrap/app-runtime.ts`: process-wide `{backend, queryClient}` singleton (`resetAppRuntime()` for tests).
+- `apps/desktop/src/routes/route-tree.tsx`: per-tab route tree factory; loaders handle title/badge, repo binding, stale-id redirects.
+- `apps/desktop/src/components/providers/app-services-provider.tsx`: context provider and sole listener of `repository-invalidated`. Must export only the component or HMR Fast Refresh breaks.
 - `crates/tauri/src/lib.rs`: plugin wiring and all command registrations. `crates/tauri/src/state.rs` defines `AppState { backend, settings, session, icons }`.
 - `crates/git/src/application/backend.rs`: the `Backend` facade every command delegates to.
 - `crates/tauri/tauri.conf.json`: devUrl port 3000, `beforeBuildCommand: npm run build`.
 - `crates/tauri/tauri.dev.conf.json` / `tauri.preview.conf.json` / `tauri.scan.conf.json`: overrides merged with `tauri --config`. Dev swaps the bundle icon to `icons/dev/*`; preview swaps to `icons/preview/*` and points the updater at the rolling `preview` release; scan switches `beforeBuildCommand` to `npm run build:scan` and drops updater artifacts for a local react-scan bundle. Base `tauri.conf.json` stays stable: `icons/*` plus the `releases/latest` endpoint.
 - `scripts/generate-icons.mjs`: rebuilds the icon sets from `images/icons/*.png` and rewrites each `icon.ico` largest-frame-first. Tauri embeds ICO entry 0 as the window icon, and `tauri icon` writes a 16px first frame, which Windows upscales into a blurry taskbar icon.
-- `components.json`: coss registry config; add primitives via `npx shadcn@latest add @coss/button` into `src/components/ui/`.
+- `apps/desktop/components.json`: coss registry config; add primitives via `npx shadcn@latest add @coss/button` into `apps/desktop/src/components/ui/`.
 
 ## Runtime and tooling preferences
 
-- npm is the package manager (`package-lock.json`, CI uses `npm ci`). Ignore `.cta.json`'s stale `pnpm`/file-router fields, scaffold leftovers.
+- npm is the package manager (`package-lock.json`, CI uses `npm ci`). The root is a workspace holding `apps/desktop` and `apps/mcp`; app deps live beside the app, shared tooling stays at the root.
 - Node LTS, Rust 1.95+ (workspace `rust-version = "1.95"`; the Tauri 3 alpha requires it; the git crate uses edition 2024).
 - Lint/format: oxlint + oxfmt, not ESLint/Prettier (VS Code defaults to the oxc extension, Prettier disabled). oxlint `correctness` rules are errors; React purity/immutability/exhaustive-deps warnings exist, so don't add code that trips them.
-- Tailwind CSS v4 CSS-first (no tailwind.config): theme tokens in `src/styles.css`, dark mode is a `.dark` class on `<html>` via theme-store. Icons: lucide-react.
+- Tailwind CSS v4 CSS-first (no tailwind.config): theme tokens in `apps/desktop/src/styles.css`, dark mode is a `.dark` class on `<html>` via theme-store. Icons: lucide-react.
 - Release builds run through the GitHub Actions tag workflow (`v*.*.*`) using tauri-action; bundles nsis/msi/dmg/appimage/deb.
 - Preview builds run through `.github/workflows/preview.yml`, triggered by a manual dispatch or a prerelease tag (`v*.*.*-*`). `just bump preview` cuts the tag: it moves to `X.Y.(Z+1)-preview.1`, or bumps the counter when already on `X.Y.Z-preview.N`. Each build injects the tag version via `--config` and publishes a tagged prerelease, then mirrors its `latest.json` onto the rolling `preview` release. Only apps whose updater endpoint is the preview channel poll it; stable builds read `releases/latest`, which GitHub keeps free of prereleases.
 
 ## Testing and QA
 
-- Frontend: Vitest 4, tests only in top-level `tests/**/*.test.{ts,tsx}` (never colocated in `src/`); tree mirrors `src/`. Config lives in the `test:` key of `vite.config.ts`, no separate vitest config.
+- Frontend: Vitest 4, tests only in `apps/desktop/tests/**/*.test.{ts,tsx}` (never colocated in `src/`); the tree mirrors `apps/desktop/src/`. Config lives in the `test:` key of `apps/desktop/vite.config.ts`, no separate vitest config.
 - DOM tests opt in per file with a `// @vitest-environment jsdom` docblock (default env is node).
 - Mocks: do not mock `@tauri-apps/api/core` directly. Build fake `BackendClient` objects returning `Result<T>` unions and inject by mocking the services context:
     ```ts

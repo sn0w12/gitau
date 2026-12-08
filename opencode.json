@@ -3,7 +3,7 @@
         "servers": {
             "gitau": {
                 "type": "local",
-                "command": ["node", "mcp/gitau/src/index.ts"]
+                "command": ["node", "apps/mcp/src/index.ts"]
             }
         }
     }
