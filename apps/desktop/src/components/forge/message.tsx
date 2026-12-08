@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { RelativeTime } from "@/components/relative-time";
+import { RelativeTime } from "@/components/time/relative-time";
 import { useConfirm } from "@/contexts/confirm-context";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { toastError } from "@/lib/toast-error";

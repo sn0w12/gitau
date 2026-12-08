@@ -8,7 +8,7 @@ import { Fragment } from "react";
 
 import { CodeBlock } from "@/components/forge/code-block";
 import { MessageSpacer, TimelineMessage } from "@/components/forge/message";
-import { RelativeTime } from "@/components/relative-time";
+import { RelativeTime } from "@/components/time/relative-time";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
     Collapsible,

@@ -2,7 +2,7 @@
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HookChecker } from "@/components/repo/changes/hook-checker";
 import { AppServicesContext } from "@/contexts/services-context";
@@ -571,6 +571,30 @@ describe("HookChecker", () => {
         });
         expect(dotClass()).toContain("bg-success");
         view.unmount();
+    });
+
+    it("counts the elapsed time while a hook runs", async () => {
+        const services = backendWith([PRE_COMMIT]);
+        const view = renderChecker(services);
+        await flush();
+        await openChecker(view);
+        await waitFor(() => runButton("pre-commit") != null);
+
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date("2026-05-01T12:00:00Z"));
+            view.report({ type: "started", hook: "pre-commit" });
+            expect(rowText("pre-commit")).toContain("0s");
+
+            act(() => vi.advanceTimersByTime(1_500));
+            expect(rowText("pre-commit")).toContain("1s");
+
+            act(() => vi.advanceTimersByTime(1_000));
+            expect(rowText("pre-commit")).toContain("2s");
+        } finally {
+            view.unmount();
+            vi.useRealTimers();
+        }
     });
 
     it("keeps a failing commit's hook output, which the error alone drops", async () => {

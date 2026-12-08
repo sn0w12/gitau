@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
-import { RelativeTime } from "@/components/relative-time";
+import { RelativeTime } from "@/components/time/relative-time";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTabId } from "@/contexts/tab-context";

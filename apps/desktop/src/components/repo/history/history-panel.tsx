@@ -2,8 +2,8 @@ import { File, Tag } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import { RelativeTime } from "@/components/relative-time";
 import { CommitContextMenu } from "@/components/repo/history/commit-context-menu";
+import { RelativeTime } from "@/components/time/relative-time";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";

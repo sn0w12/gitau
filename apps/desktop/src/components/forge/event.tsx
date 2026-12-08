@@ -7,7 +7,7 @@ import {
     UserRound,
 } from "lucide-react";
 
-import { RelativeTime } from "@/components/relative-time";
+import { RelativeTime } from "@/components/time/relative-time";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Label } from "@/lib/backend/protocol";
 

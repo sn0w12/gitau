@@ -7,7 +7,7 @@ import {
     pullRequestStatusOf,
     ThreadStatusIcon,
 } from "@/components/forge/status-badge";
-import { RelativeTime } from "@/components/relative-time";
+import { RelativeTime } from "@/components/time/relative-time";
 import { Button } from "@/components/ui/button";
 import {
     Empty,

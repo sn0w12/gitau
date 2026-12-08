@@ -4,13 +4,13 @@ import { AnimatePresence, motion } from "motion/react";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 
-import { RelativeTime } from "@/components/relative-time";
 import { PublishRepositoryDialog } from "@/components/repo/dialogs/publish-dialog";
 import { SpinnerIcon } from "@/components/repo/sync/spinner-icon";
 import {
     ToolbarTrigger,
     ToolbarTriggerFrame,
 } from "@/components/repo/toolbar-trigger";
+import { RelativeTime } from "@/components/time/relative-time";
 import { Badge } from "@/components/ui/badge";
 import {
     useRemotes,

@@ -1,4 +1,4 @@
-import { Check, ListChecks, Pencil, Play, SkipForward, X } from "lucide-react";
+import { ListChecks, Pencil, Play, SkipForward } from "lucide-react";
 import {
     useEffect,
     useLayoutEffect,
@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { HighlightedLine } from "@/components/diff/highlight-line";
+import { ElapsedTime } from "@/components/time/elapsed-time";
 import { Button } from "@/components/ui/button";
 import {
     Collapsible,
@@ -20,7 +21,6 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import {
     type HookOutput,
     type HookRuns,
@@ -38,8 +38,6 @@ import {
     TooltipPayloadHost,
     TooltipProvider,
     TooltipTrigger,
-    TooltipContent,
-    Tooltip,
 } from "../../ui/tooltip";
 import { HookEditorDialog } from "./hook-editor-dialog";
 
@@ -251,22 +249,32 @@ function HookRow({
     onOpenChange: (open: boolean) => void;
     onRun: () => void;
 }) {
+    const duration =
+        state?.phase === "running" ? (
+            <ElapsedTime since={state.startedAt} />
+        ) : state?.phase === "done" ? (
+            formatDuration(state.result.durationMs)
+        ) : null;
+
     return (
         <Collapsible render={<li />} open={open} onOpenChange={onOpenChange}>
             <div className="flex items-center rounded-md pr-0.5 pl-1 hover:bg-accent">
                 <CollapsibleTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-1 text-left text-xs">
-                    <StatusGlyph state={state} />
                     <span className="truncate font-mono">{hook.name}</span>
                     {!hook.executable && (
                         <span className="shrink-0 text-muted-foreground">
                             not executable
                         </span>
                     )}
-                    {state?.phase === "done" && (
-                        <span className="ml-auto shrink-0 pr-0.5 font-mono text-muted-foreground tabular-nums">
-                            {formatDuration(state.result.durationMs)}
-                        </span>
-                    )}
+                    <span
+                        className={cn(
+                            "ml-auto shrink-0 pr-0.5 font-mono text-muted-foreground tabular-nums transition-[opacity,color] duration-200 ease-snappy",
+                            statusColor(state),
+                            duration !== null ? "opacity-100" : "opacity-0"
+                        )}
+                    >
+                        {duration}
+                    </span>
                 </CollapsibleTrigger>
                 <Button
                     size="icon-2xs"
@@ -389,31 +397,14 @@ function HookOutputPanel({
     );
 }
 
-function StatusGlyph({ state }: { state: HookRunState | undefined }) {
-    if (!state) {
-        return null;
-    }
+function statusColor(state: HookRunState | undefined) {
+    if (!state) return "text-muted-foreground";
     switch (state.phase) {
         case "running":
-            return <Spinner className="size-3 shrink-0" />;
+            return "text-muted-foreground";
         case "failed":
-            return (
-                <Tooltip>
-                    <TooltipTrigger
-                        render={
-                            <span>
-                                <X className="size-3 text-destructive" />
-                            </span>
-                        }
-                    />
-                    <TooltipContent>{state.message}</TooltipContent>
-                </Tooltip>
-            );
+            return "text-destructive";
         case "done":
-            return state.result.success ? (
-                <Check className="size-3 shrink-0 text-success" />
-            ) : (
-                <X className="size-3 shrink-0 text-destructive" />
-            );
+            return "text-success";
     }
 }

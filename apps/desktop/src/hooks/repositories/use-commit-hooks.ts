@@ -42,7 +42,7 @@ const NO_OUTPUT: HookOutput = { lines: [], styles: [] };
 /** The latest run of one hook, however it was started. A run in flight
  * carries the lines it has streamed so far. */
 export type HookRunState =
-    | { phase: "running"; output: HookOutput }
+    | { phase: "running"; startedAt: number; output: HookOutput }
     | { phase: "done"; result: HookRunResult }
     | { phase: "failed"; message: string };
 
@@ -116,7 +116,11 @@ export function useCommitHookRunner(repoId: number): HookRunner {
         (hook: string) =>
             setRuns((prev) => ({
                 ...prev,
-                [hook]: { phase: "running", output: NO_OUTPUT },
+                [hook]: {
+                    phase: "running",
+                    startedAt: Date.now(),
+                    output: NO_OUTPUT,
+                },
             })),
         [setRuns]
     );
@@ -132,6 +136,7 @@ export function useCommitHookRunner(repoId: number): HookRunner {
                     ...prev,
                     [hook]: {
                         phase: "running",
+                        startedAt: current.startedAt,
                         output: {
                             lines: [
                                 ...current.output.lines,

@@ -11,7 +11,7 @@ import {
 import { useMemo, useState } from "react";
 
 import { ExternalLink } from "@/components/external-link";
-import { RelativeTime } from "@/components/relative-time";
+import { RelativeTime } from "@/components/time/relative-time";
 import { Button } from "@/components/ui/button";
 import {
     Empty,

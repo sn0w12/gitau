@@ -4,7 +4,7 @@ import { arch, platform, version as osVersion } from "@tauri-apps/plugin-os";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-import { RelativeTime } from "@/components/relative-time";
+import { RelativeTime } from "@/components/time/relative-time";
 import type { UpdateState } from "@/lib/updates/update-controller";
 import { updaterController } from "@/lib/updates/update-manager";
 
