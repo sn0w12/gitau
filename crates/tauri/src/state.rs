@@ -26,9 +26,13 @@ pub struct SessionRepository {
     pub error: Option<String>,
 }
 
-impl Default for AppState {
-    fn default() -> Self {
-        let backend = Arc::new(Backend::new(BackendConfig::default()));
+impl AppState {
+    pub fn new(isolated: bool) -> Self {
+        let backend = Arc::new(if isolated {
+            Backend::with_memory_accounts(BackendConfig::default())
+        } else {
+            Backend::new(BackendConfig::default())
+        });
         let icon_source = Arc::new(ForgeIconSource::new(Arc::clone(
             backend.forge_accounts().registry(),
         )));
@@ -44,6 +48,12 @@ impl Default for AppState {
             startup_repos: Arc::new(tokio::sync::OnceCell::new()),
             launch: Mutex::new(None),
         }
+    }
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self::new(false)
     }
 }
 

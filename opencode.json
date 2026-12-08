@@ -1,0 +1,10 @@
+{
+    "mcp": {
+        "servers": {
+            "gitau": {
+                "type": "local",
+                "command": ["node", "mcp/gitau/src/index.ts"]
+            }
+        }
+    }
+}

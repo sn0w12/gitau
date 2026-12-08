@@ -194,11 +194,14 @@ struct RemoteInfoCacheState {
     refreshing: HashSet<String>,
 }
 
-fn default_accounts() -> ForgeAccounts {
-    let registry = Arc::new(ForgeRegistry::new(vec![Arc::new(GithubProvider::new(
+fn forge_registry() -> Arc<ForgeRegistry> {
+    Arc::new(ForgeRegistry::new(vec![Arc::new(GithubProvider::new(
         Duration::from_secs(30),
-    ))]));
-    ForgeAccounts::new(registry, Box::new(forge_core::KeyringTokenStore))
+    ))]))
+}
+
+fn default_accounts() -> ForgeAccounts {
+    ForgeAccounts::new(forge_registry(), Box::new(forge_core::KeyringTokenStore))
 }
 
 fn resolve_credential(
@@ -230,6 +233,16 @@ impl Default for Backend {
 impl Backend {
     pub fn new(config: BackendConfig) -> Self {
         Self::with_accounts(config, Arc::new(default_accounts()))
+    }
+
+    /// Backend for isolated runs. Forge tokens stay in memory so a harness
+    /// instance cannot read or overwrite the user's OS keychain entries.
+    pub fn with_memory_accounts(config: BackendConfig) -> Self {
+        let accounts = Arc::new(ForgeAccounts::new(
+            forge_registry(),
+            Box::new(forge_core::MemoryTokenStore::default()),
+        ));
+        Self::with_accounts(config, accounts)
     }
 
     /// Test seam: swap in a fake provider/account stack.

@@ -18,6 +18,7 @@ import {
     scheduleReopenRetry,
 } from "@/lib/bootstrap/session-persistence";
 import { scheduleStartupWarmups } from "@/lib/bootstrap/startup-warmups";
+import type { SettingKey } from "@/lib/settings/settings.generated";
 import { startClientTelemetry } from "@/lib/telemetry/client-telemetry";
 import { startWindowControlsOverlay } from "@/lib/window-controls-overlay";
 
@@ -25,7 +26,9 @@ import "./styles.css";
 import { startFontEngine } from "@/stores/font-store";
 import {
     configureSettingsSaver,
+    getSetting,
     initializeSettings,
+    setSetting,
 } from "@/stores/settings-store";
 import { startThemeEngine } from "@/stores/theme-store";
 const container = document.getElementById("root");
@@ -156,6 +159,20 @@ async function bootstrap(): Promise<void> {
         </StrictMode>
     );
     scheduleStartupWarmups(services);
+
+    if (import.meta.env.DEV) {
+        (
+            globalThis as unknown as {
+                __GITAU_SETTINGS__: {
+                    get: (key: string) => unknown;
+                    set: (key: string, value: unknown) => void;
+                };
+            }
+        ).__GITAU_SETTINGS__ = {
+            get: (key) => getSetting(key as SettingKey),
+            set: (key, value) => setSetting(key as SettingKey, value as never),
+        };
+    }
 }
 
 bootstrap().catch((error) => {

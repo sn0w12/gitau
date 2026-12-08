@@ -29,7 +29,105 @@ function reactScan(): Plugin {
             const options = production
                 ? "{ enabled: true, dangerouslyForceRunInProduction: true, useOffscreenCanvasWorker: false }"
                 : "{ enabled: true }";
-            return `import { scan } from "react-scan";\nscan(${options});\n${code}`;
+            return `import { scan, getReport, getOptions, setOptions, start, Store, ReactScanInternals } from "react-scan";
+scan(${options});
+globalThis.__GITAU_REACT_SCAN__ = {
+    getOptions,
+    setOptions,
+    start,
+    summary() {
+        const current = getOptions();
+        const options = current?.value ?? current ?? {};
+        return {
+            enabled: options.enabled,
+            paused: Boolean(ReactScanInternals.instrumentation?.isPaused.value),
+            showToolbar: options.showToolbar,
+            trackUnnecessaryRenders: options.trackUnnecessaryRenders,
+            log: options.log,
+            showFPS: options.showFPS,
+            animationSpeed: options.animationSpeed,
+        };
+    },
+    focus(selector = "body") {
+        const element = document.querySelector(selector);
+        if (!element) {
+            throw new Error(
+                \`No element matches \${selector}\`
+            );
+        }
+        const key = Object.keys(element).find((name) =>
+            name.startsWith("__reactFiber$")
+        );
+        let fiber = key ? element[key] : null;
+        while (fiber) {
+            const type = fiber.type;
+            if (
+                typeof type === "function" ||
+                (type &&
+                    typeof type === "object" &&
+                    (type.render || type.displayName || type.name))
+            ) {
+                break;
+            }
+            fiber = fiber.return;
+        }
+        if (!fiber) {
+            throw new Error("No composite React fiber found for this element");
+        }
+        Store.inspectState.value = {
+            kind: "focused",
+            focusedDomElement: element,
+            fiber,
+        };
+        return {
+            component:
+                fiber.type?.displayName ?? fiber.type?.name ?? "unknown",
+        };
+    },
+    clearReport() {
+        Store.legacyReportData.clear();
+        Store.reportData.clear();
+    },
+    report(limit = 40) {
+        const normalize = (data) => ({
+            count: data.count ?? 0,
+            time: data.time ?? 0,
+            renders: (data.renders ?? []).map((render) => ({
+                phase: render.phase,
+                componentName: render.componentName,
+                time: render.time,
+                count: render.count,
+                unnecessary: render.unnecessary,
+                didCommit: render.didCommit,
+                changeCount: (render.changes ?? []).length,
+                fps: render.fps,
+            })),
+        });
+        const current = [...Store.reportData.values()].map((data) => ({
+            name: data.displayName ?? "unknown",
+            ...normalize(data),
+        }));
+        if (current.length > 0) {
+            return current
+                .sort((a, b) => b.time - a.time || b.count - a.count)
+                .slice(0, limit);
+        }
+        const report = getReport();
+        const entries =
+            report instanceof Map
+                ? [...report.entries()].map(([name, data]) => ({
+                      name,
+                      ...normalize(data),
+                  }))
+                : report
+                  ? [{ name: report.displayName ?? "unknown", ...normalize(report) }]
+                  : [];
+        return entries
+            .sort((a, b) => b.time - a.time || b.count - a.count)
+            .slice(0, limit);
+    },
+};
+${code}`;
         },
     };
 }

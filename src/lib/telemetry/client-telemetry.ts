@@ -109,3 +109,19 @@ function syncConsent(): void {
     pending.length = 0;
     tabSwitchStartedAt = null;
 }
+
+if (import.meta.env.DEV) {
+    (
+        globalThis as unknown as {
+            __GITAU_TELEMETRY__: {
+                enabled: () => boolean;
+                pending: () => PendingSpan[];
+                flush: () => void;
+            };
+        }
+    ).__GITAU_TELEMETRY__ = {
+        enabled: () => enabled,
+        pending: () => pending.map((span) => ({ ...span })),
+        flush: flushClientTelemetry,
+    };
+}

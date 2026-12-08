@@ -1,6 +1,7 @@
 #[cfg(target_os = "linux")]
 mod cef_pump;
 mod commands;
+mod runtime_paths;
 pub mod session;
 pub mod settings;
 mod state;
@@ -89,6 +90,17 @@ fn runtime_attrs() -> tauri_runtime_wry::Wry {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let data_dir = runtime_paths::data_dir();
+    let log_target = match data_dir.as_ref() {
+        Some(root) => tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Folder {
+            path: root.join("logs"),
+            file_name: Some(LOG_FILE_NAME.to_owned()),
+        }),
+        None => tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir {
+            file_name: Some(LOG_FILE_NAME.to_owned()),
+        }),
+    };
+
     tauri::Builder::default()
         .runtime(runtime_attrs())
         .plugin(
@@ -100,9 +112,7 @@ pub fn run() {
                 .level_for("notify_types", log::LevelFilter::Warn)
                 .targets([
                     tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
-                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir {
-                        file_name: Some(LOG_FILE_NAME.to_owned()),
-                    }),
+                    log_target,
                     tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Webview),
                 ])
                 .build(),
@@ -121,7 +131,7 @@ pub fn run() {
             commands::diff_image::SCHEME,
             commands::diff_image::serve,
         )
-        .manage(AppState::default())
+        .manage(AppState::new(data_dir.is_some()))
         .setup(move |app| {
             #[cfg(target_os = "linux")]
             cef_pump::detach_chromium_work_source();
@@ -141,16 +151,26 @@ pub fn run() {
                 }
             }
 
-            // Settings live in the platform config dir; if it is unavailable
-            // the store keeps operating on in-memory defaults.
+            // Settings live in the platform config dir; `--data-dir` redirects
+            // them for isolated runs. If no dir is available the store keeps
+            // operating on in-memory defaults.
             let state = handle.state::<AppState>();
-            match handle.path().app_config_dir() {
-                Ok(config_dir) => {
+            let config_dir = data_dir
+                .as_ref()
+                .map(|root| root.join("config"))
+                .or_else(|| handle.path().app_config_dir().ok());
+            let cache_dir = data_dir
+                .as_ref()
+                .map(|root| root.join("cache"))
+                .or_else(|| handle.path().app_cache_dir().ok());
+
+            match config_dir.as_ref() {
+                Some(config_dir) => {
                     state.settings.initialize(config_dir.join("settings.json"));
                     commands::settings::refresh_global_ignore(&state);
                 }
-                Err(error) => {
-                    log::warn!("app config dir unavailable; settings stay in memory: {error}");
+                None => {
+                    log::warn!("app config dir unavailable; settings stay in memory");
                 }
             }
 
@@ -170,8 +190,8 @@ pub fn run() {
 
             // Remote icons and remote repo info caches under the platform
             // cache dir; without it both stay in-memory only.
-            match handle.path().app_cache_dir() {
-                Ok(cache_dir) => {
+            match cache_dir.as_ref() {
+                Some(cache_dir) => {
                     state.icons.initialize(cache_dir.join("remote-icons"));
                     state
                         .backend
@@ -181,8 +201,8 @@ pub fn run() {
                         .initialize_history_stats_cache(cache_dir.join("history-stats"));
                     commands::fonts::initialize_cache(cache_dir.join("fonts.json"));
                 }
-                Err(error) => {
-                    log::warn!("app cache dir unavailable; icons stay in memory: {error}");
+                None => {
+                    log::warn!("app cache dir unavailable; icons stay in memory");
                 }
             }
             launch.set_attribute(
@@ -205,17 +225,10 @@ pub fn run() {
                 }
                 log::info!("using session file override: {}", path.display());
                 state.session.initialize(path);
+            } else if let Some(config_dir) = config_dir.as_ref() {
+                state.session.initialize(config_dir.join("session.json"));
             } else {
-                match handle.path().app_config_dir() {
-                    Ok(config_dir) => {
-                        state.session.initialize(config_dir.join("session.json"));
-                    }
-                    Err(error) => {
-                        log::warn!(
-                            "app config dir unavailable; session stays in memory: {error}"
-                        );
-                    }
-                }
+                log::warn!("app config dir unavailable; session stays in memory");
             }
 
             let session_paths = crate::session::repo_paths(&state.session.load());
@@ -239,16 +252,13 @@ pub fn run() {
 
             // Forge connection profile cache beside settings; access tokens
             // themselves live in the OS keychain, never on this path.
-            match handle.path().app_config_dir() {
-                Ok(config_dir) => {
-                    state
-                        .backend
-                        .forge_accounts()
-                        .initialize(config_dir.join("forge"));
-                }
-                Err(error) => {
-                    log::warn!("app config dir unavailable; forge accounts stay in memory: {error}");
-                }
+            if let Some(config_dir) = config_dir.as_ref() {
+                state
+                    .backend
+                    .forge_accounts()
+                    .initialize(config_dir.join("forge"));
+            } else {
+                log::warn!("app config dir unavailable; forge accounts stay in memory");
             }
 
             // Periodically revalidate stale owner/org avatars in the
