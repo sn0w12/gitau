@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { DialogActions, DialogForm } from "@/components/ui/dialog-actions";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { Scritto } from "@/components/ui/scritto";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { ScrollTextarea } from "@/components/ui/textarea";
 import {
@@ -116,6 +117,7 @@ function HookEditorDialogBody({ repoId }: { repoId: number }) {
     const loading = entry == null;
     const dirty = entry != null && entry.content !== entry.onDisk;
     const canSave = !loading && !saving && dirty;
+    const canOpenInEditor = editorConfigured && entry?.exists === true;
 
     const handleSave = async () => {
         if (entry == null || !canSave) return;
@@ -180,74 +182,72 @@ function HookEditorDialogBody({ repoId }: { repoId: number }) {
                                 </TabsTab>
                             ))}
                         </TabsList>
-                        {STANDARD_HOOKS.map((name) => {
-                            const loaded = byHook[name];
-                            const canOpenInEditor =
-                                editorConfigured && loaded?.exists === true;
-                            return (
-                                <TabsPanel
-                                    key={name}
-                                    value={name}
-                                    className="min-w-0"
-                                >
-                                    <Field className="gap-1.5">
-                                        <div className="flex w-full items-center justify-between">
-                                            <FieldLabel className="ui-selectable cursor-text">
-                                                {name} script
-                                            </FieldLabel>
-                                            <Tooltip>
-                                                <TooltipTrigger
-                                                    render={
-                                                        <Button
-                                                            size="icon-2xs"
-                                                            variant="ghost"
-                                                            aria-label={`Open ${name} in editor`}
-                                                            disabled={
-                                                                !canOpenInEditor
-                                                            }
-                                                            onClick={() => {
-                                                                if (loaded)
-                                                                    void openInEditor(
-                                                                        loaded.path
-                                                                    );
-                                                            }}
-                                                        >
-                                                            <SquarePen />
-                                                        </Button>
-                                                    }
+                        <Field className="w-full gap-1.5">
+                            <div className="flex w-full items-center justify-between">
+                                <FieldLabel className="ui-selectable cursor-text">
+                                    <Scritto value={`${activeHook} script`} />
+                                </FieldLabel>
+                                <Tooltip>
+                                    <TooltipTrigger
+                                        render={
+                                            <Button
+                                                size="icon-2xs"
+                                                variant="ghost"
+                                                aria-label={`Open ${activeHook} in editor`}
+                                                disabled={!canOpenInEditor}
+                                                onClick={() => {
+                                                    if (entry)
+                                                        void openInEditor(
+                                                            entry.path
+                                                        );
+                                                }}
+                                            >
+                                                <SquarePen />
+                                            </Button>
+                                        }
+                                    />
+                                    <TooltipContent>
+                                        Open in editor
+                                    </TooltipContent>
+                                </Tooltip>
+                            </div>
+                            {STANDARD_HOOKS.map((name) => {
+                                const loaded = byHook[name];
+                                return (
+                                    <TabsPanel
+                                        key={name}
+                                        value={name}
+                                        className="w-full min-w-0"
+                                    >
+                                        <div className="flex w-full flex-col items-start gap-1.5">
+                                            {loaded == null ? (
+                                                <ScrollTextarea
+                                                    className="h-[12lh] font-mono"
+                                                    disabled
                                                 />
-                                                <TooltipContent>
-                                                    Open in editor
-                                                </TooltipContent>
-                                            </Tooltip>
+                                            ) : (
+                                                <ScrollTextarea
+                                                    value={loaded.content}
+                                                    onChange={(event) =>
+                                                        setByHook((prev) => ({
+                                                            ...prev,
+                                                            [name]: {
+                                                                ...prev[name],
+                                                                content:
+                                                                    event.target
+                                                                        .value,
+                                                            },
+                                                        }))
+                                                    }
+                                                    spellCheck={false}
+                                                    className="h-[12lh] font-mono"
+                                                />
+                                            )}
                                         </div>
-                                        {loaded == null ? (
-                                            <ScrollTextarea
-                                                className="h-[12lh] font-mono"
-                                                disabled
-                                            />
-                                        ) : (
-                                            <ScrollTextarea
-                                                value={loaded.content}
-                                                onChange={(event) =>
-                                                    setByHook((prev) => ({
-                                                        ...prev,
-                                                        [name]: {
-                                                            ...prev[name],
-                                                            content:
-                                                                event.target
-                                                                    .value,
-                                                        },
-                                                    }))
-                                                }
-                                                spellCheck={false}
-                                                className="h-[12lh] font-mono"
-                                            />
-                                        )}
-                                    </Field>
-                                </TabsPanel>
-                            );
-                        })}
+                                    </TabsPanel>
+                                );
+                            })}
+                        </Field>
                     </Tabs>
                 </DialogPanel>
                 <DialogActions
