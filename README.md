@@ -4,14 +4,6 @@ A cross-platform Git desktop client.
 
 ![app-image](./images/repo-page.png)
 
-## Layout
-
-- `apps/desktop`: React 19 frontend built by Vite, the target for Tauri dev and release builds.
-- `apps/mcp`: MCP harness that launches an isolated app instance and drives its UI.
-- `crates`: Rust workspace holding the git engine, Tauri shell, and supporting crates.
-
-The root `package.json` is an npm workspace covering both apps. `npm install` at the root installs everything.
-
 ## Install
 
 Download the installer for your platform from the GitHub [Releases page](https://github.com/sn0w12/gitau/releases/latest), or on Linux and macOS run:
