@@ -180,12 +180,13 @@ export function remoteRepoInfoQuery(deps: RepositoryQueryDeps, repoId: number) {
 
 export function remoteRepoInfoByPathQuery(
     deps: RepositoryQueryDeps,
-    path: string
+    path: string,
+    remoteUrl?: string
 ) {
     return queryOptions({
         queryKey: repoPathKeys.remoteInfo(path),
         queryFn: async () =>
-            expectOk(await deps.backend.remoteInfo.byPath(path)),
+            expectOk(await deps.backend.remoteInfo.byPath(path, remoteUrl)),
         staleTime: 60 * 60_000,
         gcTime: 24 * 60 * 60_000,
     });
@@ -224,10 +225,15 @@ export function repoIconQuery(deps: RepositoryQueryDeps, repoId: number) {
     });
 }
 
-export function repoIconByPathQuery(deps: RepositoryQueryDeps, path: string) {
+export function repoIconByPathQuery(
+    deps: RepositoryQueryDeps,
+    path: string,
+    remoteUrl?: string
+) {
     return queryOptions({
         queryKey: repoPathKeys.icon(path),
-        queryFn: async () => expectOk(await deps.backend.icons.byPath(path)),
+        queryFn: async () =>
+            expectOk(await deps.backend.icons.byPath(path, remoteUrl)),
         staleTime: 10 * 60_000,
         gcTime: 60 * 60_000,
     });
@@ -332,15 +338,22 @@ export function commitDetailQuery(
     deps: RepositoryQueryDeps,
     repoId: number,
     revision: string,
-    detectRenames = true
+    detectRenames = true,
+    includeStats = true
 ) {
     return queryOptions({
-        queryKey: historyKeys.commitDetail(repoId, revision, detectRenames),
+        queryKey: historyKeys.commitDetail(
+            repoId,
+            revision,
+            detectRenames,
+            includeStats
+        ),
         queryFn: async () => {
             const detail = await deps.backend.history.commitDetail(
                 repoId,
                 revision,
-                detectRenames
+                detectRenames,
+                includeStats
             );
             return expectOk(detail);
         },

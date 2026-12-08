@@ -53,7 +53,7 @@ use crate::domain::history::{
 use crate::domain::templates;
 use crate::domain::{
     AheadBehind, BranchInfo, ChangeKind, CommitSummary, Generation, HeadState, ObjectId,
-    OperationId, RelativePath, RepoId, RepoSnapshot, SnapshotId, StatusReport, TagInfo,
+    OperationId, RelativePath, RepoId, RepoSnapshot, StatusReport, TagInfo,
 };
 use crate::engines::git2::{hooks as git2_hooks, mutations};
 use crate::engines::gix::objects as gix_objects;
@@ -155,7 +155,6 @@ pub struct Backend {
 enum Warmup {
     Objects,
     Status,
-    History,
 }
 
 struct WarmupSlot {
@@ -364,7 +363,7 @@ impl Backend {
         }
         let probe = crate::engines::gix::GixSession::discover(path)?;
         let watch_paths = self.watch_paths(&probe);
-        let (id, entry, created) = self
+        let (id, entry, _created) = self
             .registry
             .register_discovered(path, probe, watch_paths)?;
         let snapshot = build_snapshot(&entry)?;
@@ -375,15 +374,6 @@ impl Backend {
         // Called within an async context, so a runtime exists.
         self.spawn_object_warmup(id);
 
-        // First registration only: the walk/summary caches are immutable and
-        // survive generation bumps, so re-opens never need re-warming.
-        if created {
-            self.spawn_history_warmup(id);
-        }
-
-        // Status is generation-keyed, so every open warms it fresh.
-        self.spawn_status_warmup(id);
-
         Ok(OpenedRepository { id, snapshot })
     }
 
@@ -391,13 +381,11 @@ impl Backend {
         Duration::from_millis(self.config.warmup_delay_ms)
     }
 
-    /// Schedules the speculative scans for a repository the user just opened
-    /// on screen. Re-running them on first view covers repositories that were
-    /// restored at launch but only touched later in the session.
+    /// The view that marked the repository viewed already issues the status
+    /// and history queries, so only the object database is warmed here. Warming
+    /// the same scans beside those queries only makes them compete for permits.
     fn schedule_view_warmups(&self, id: RepoId) {
         self.spawn_object_warmup(id);
-        self.spawn_history_warmup(id);
-        self.spawn_status_warmup(id);
     }
 
     fn spawn_object_warmup(&self, id: RepoId) {
@@ -439,34 +427,6 @@ impl Backend {
             warmup_delay(delay).await;
             if entry.viewed() {
                 warm_status(entry, scheduler, slot).await;
-            }
-        }));
-    }
-
-    /// Builds walk + default-page summaries off the interaction path so a
-    /// later visit never pays the cold revwalk inside a request.
-    fn spawn_history_warmup(&self, id: RepoId) {
-        let Ok(entry) = self.registry.get(id) else {
-            return;
-        };
-        if entry
-            .cached(
-                "history",
-                &(entry.generation(), HistoryPageQuery::default()),
-            )
-            .is_some()
-        {
-            return;
-        }
-        let Some(slot) = WarmupSlot::claim(&self.warmups, (id, Warmup::History)) else {
-            return;
-        };
-        let scheduler = self.background.clone();
-        let delay = self.warmup_delay();
-        tokio::spawn(telemetry::scope(async move {
-            warmup_delay(delay).await;
-            if entry.viewed() {
-                warm_history(entry, scheduler, slot).await;
             }
         }));
     }
@@ -934,6 +894,7 @@ impl Backend {
                     generation,
                     history_cache.as_ref(),
                     head_tip(&lock_entry)?,
+                    base.as_deref(),
                 )
             })
             .await?;
@@ -1893,6 +1854,23 @@ impl Backend {
     ) -> Result<crate::api::remote_info::RemoteRepoInfo> {
         let remotes = self.list_remotes_for_path(path).await.unwrap_or_default();
         Ok(self.finalize_remote_info(path, origin_url(&remotes)).await)
+    }
+
+    /// Same as [`Self::remote_repo_info_for_path`] but reuses an origin URL the
+    /// caller already has, skipping the duplicate remote read.
+    pub async fn remote_repo_info_for_path_with_remote(
+        &self,
+        path: &Path,
+        remote_url: Option<String>,
+    ) -> Result<crate::api::remote_info::RemoteRepoInfo> {
+        let remote_url = match remote_url {
+            Some(url) => Some(url),
+            None => {
+                let remotes = self.list_remotes_for_path(path).await.unwrap_or_default();
+                origin_url(&remotes)
+            }
+        };
+        Ok(self.finalize_remote_info(path, remote_url).await)
     }
 
     /// Applies README fallback and source labeling shared by the id- and
@@ -2920,44 +2898,6 @@ async fn warm_status(
     telemetry::record_attribute("outcome", telemetry::AttrValue::from("stored"));
 }
 
-#[telemetry::trace(name = "app.warmup_history", span_only)]
-async fn warm_history(
-    entry: Arc<crate::runtime::registry::RepoEntry>,
-    scheduler: Scheduler,
-    _slot: WarmupSlot,
-) {
-    let generation = entry.generation();
-    let query = HistoryPageQuery::default();
-    if entry
-        .cached("history", &(generation, query.clone()))
-        .is_some()
-    {
-        telemetry::record_attribute("outcome", telemetry::AttrValue::from("cached"));
-        return;
-    }
-
-    let path = entry.canonical_path.clone();
-    let history_cache = entry.history_cache();
-    let token = CancellationToken::new();
-    let result = scheduler
-        .run(&token, move || {
-            let head = head_tip(&entry)?;
-            let _computation = entry.history_lock().lock().unwrap();
-            let session = crate::engines::git2::Git2Session::new(path);
-            crate::engines::git2::history::history_page(
-                &session,
-                &query,
-                SnapshotId(0),
-                generation,
-                history_cache.as_ref(),
-                head,
-            )
-        })
-        .await;
-    let outcome = if result.is_ok() { "stored" } else { "failed" };
-    telemetry::record_attribute("outcome", telemetry::AttrValue::from(outcome));
-}
-
 async fn warmup_delay(delay: Duration) {
     if !delay.is_zero() {
         tokio::time::sleep(delay).await;
@@ -3006,11 +2946,17 @@ fn commit_detail_blocking(
 
         // Per-file line counts come from blob contents rather than a built patch,
         // so the deltas of a wide commit run on every core instead of one.
-        let pairs: Vec<(git2::Oid, git2::Oid)> = diff
-            .deltas()
-            .map(|delta| (delta.old_file().id(), delta.new_file().id()))
-            .collect();
-        let counts = crate::engines::git2::history::per_delta_numstat(repo, &pairs)?;
+        let counts = if query.include_stats {
+            let pairs: Vec<(git2::Oid, git2::Oid)> = diff
+                .deltas()
+                .map(|delta| (delta.old_file().id(), delta.new_file().id()))
+                .collect();
+            Some(crate::engines::git2::history::per_delta_numstat(
+                repo, &pairs,
+            )?)
+        } else {
+            None
+        };
 
         let mut files = Vec::with_capacity(sections.len());
         let mut total_additions = 0u64;
@@ -3018,8 +2964,8 @@ fn commit_detail_blocking(
 
         for section in &sections {
             let (additions, deletions, binary) = counts
-                .get(section.section_id as usize)
-                .copied()
+                .as_ref()
+                .and_then(|counts| counts.get(section.section_id as usize).copied())
                 .unwrap_or((0, 0, section.binary));
             total_additions += additions;
             total_deletions += deletions;
@@ -3048,7 +2994,7 @@ fn commit_detail_blocking(
         let summary = mutations::summarize_with_stats(
             &commit,
             crate::engines::git2::history::commit_tags(repo, commit.id())?,
-            pairs.len() as u32,
+            sections.len() as u32,
             total_additions,
             total_deletions,
         )?;

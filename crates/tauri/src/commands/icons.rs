@@ -77,6 +77,7 @@ pub async fn git_repo_icon(
 pub async fn git_repo_icon_by_path(
     state: SharedState<'_>,
     path: String,
+    remote_url: Option<String>,
 ) -> CommandResult<Option<CachedIcon>> {
     let repo_path = Path::new(&path);
     let local = state
@@ -88,17 +89,22 @@ pub async fn git_repo_icon_by_path(
         return Ok(local);
     }
 
-    let remotes = state
-        .backend
-        .list_remotes_for_path(repo_path)
-        .await
-        .map_err(crate::commands::to_serialized)?;
-    let Some(remote_url) = remotes
-        .iter()
-        .find(|remote| remote.name == "origin")
-        .or_else(|| remotes.first())
-        .and_then(|remote| remote.url.clone())
-    else {
+    let remote_url = match remote_url {
+        Some(url) => Some(url),
+        None => {
+            let remotes = state
+                .backend
+                .list_remotes_for_path(repo_path)
+                .await
+                .map_err(crate::commands::to_serialized)?;
+            remotes
+                .iter()
+                .find(|remote| remote.name == "origin")
+                .or_else(|| remotes.first())
+                .and_then(|remote| remote.url.clone())
+        }
+    };
+    let Some(remote_url) = remote_url else {
         return Ok(None);
     };
 

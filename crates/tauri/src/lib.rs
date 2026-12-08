@@ -179,6 +179,7 @@ pub fn run() {
                     state
                         .backend
                         .initialize_history_stats_cache(cache_dir.join("history-stats"));
+                    commands::fonts::initialize_cache(cache_dir.join("fonts.json"));
                 }
                 Err(error) => {
                     log::warn!("app cache dir unavailable; icons stay in memory: {error}");

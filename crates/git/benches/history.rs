@@ -308,6 +308,17 @@ fn bench_real_chart(c: &mut Criterion) {
 ///     points already on disk, which is what a relaunch sees after the
 ///     repo-open chart prefetch has run once.
 ///   * `barren` the points file removed too: the true first-run cost.
+fn remove_walk_files(dir: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().starts_with("walk-") {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 fn bench_real_history_page(c: &mut Criterion) {
     let Ok(raw) = std::env::var("GITAU_BENCH_REPO") else {
         return;
@@ -381,12 +392,14 @@ fn bench_real_history_page(c: &mut Criterion) {
         .block_on(barren.open_repository(&root))
         .expect("open repository");
 
+    let walk_dir = barren_dir.path().join("history-stats");
     c.bench_function("real/history-page-barren", |b| {
         b.iter(|| {
             barren.clear_repository_caches(barren_repo.id).unwrap();
             barren
                 .clear_repository_history_caches(barren_repo.id)
                 .unwrap();
+            remove_walk_files(&walk_dir);
             let page = runtime().block_on(barren.history_page(
                 barren_repo.id,
                 black_box(query.clone()),

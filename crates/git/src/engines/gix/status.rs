@@ -39,8 +39,16 @@ pub fn status(session: &GixSession, opts: &ApiStatusOptions) -> Result<StatusRep
     // the session, so overlap them on two threads. Each builds its own
     // thread-local handle; gix::Repository is not Sync.
     let (staged, worktree) = std::thread::scope(|scope| {
-        let staged = scope.spawn(|| staged_side(&session.thread_local()));
-        let worktree = scope.spawn(|| worktree_side(session, &session.thread_local(), opts));
+        let staged_scope = telemetry::ScopeHandle::capture();
+        let worktree_scope = telemetry::ScopeHandle::capture();
+        let staged = scope.spawn(|| {
+            telemetry::attach_scope(staged_scope, || staged_side(&session.thread_local()))
+        });
+        let worktree = scope.spawn(|| {
+            telemetry::attach_scope(worktree_scope, || {
+                worktree_side(session, &session.thread_local(), opts)
+            })
+        });
         let staged = staged
             .join()
             .unwrap_or_else(|e| std::panic::resume_unwind(e));
@@ -70,6 +78,7 @@ pub fn status(session: &GixSession, opts: &ApiStatusOptions) -> Result<StatusRep
     })
 }
 
+#[telemetry::trace(skip = ["repo"])]
 fn staged_side(repo: &gix::Repository) -> Result<(Vec<StatusEntry>, Vec<ConflictEntry>)> {
     let mut entries: Vec<StatusEntry> = Vec::new();
     let conflicts: Vec<ConflictEntry> = Vec::new();
@@ -106,6 +115,7 @@ fn staged_side(repo: &gix::Repository) -> Result<(Vec<StatusEntry>, Vec<Conflict
     Ok((entries, conflicts))
 }
 
+#[telemetry::trace(skip = ["session", "repo", "opts"])]
 fn worktree_side(
     session: &GixSession,
     repo: &gix::Repository,

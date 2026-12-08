@@ -42,8 +42,20 @@ export const historyKeys = {
             search || "",
             pageSize,
         ] as const,
-    commitDetail: (repoId: number, revision: string, detectRenames = true) =>
-        ["repository", repoId, "commit", revision, detectRenames] as const,
+    commitDetail: (
+        repoId: number,
+        revision: string,
+        detectRenames = true,
+        includeStats = true
+    ) =>
+        [
+            "repository",
+            repoId,
+            "commit",
+            revision,
+            detectRenames,
+            includeStats,
+        ] as const,
     chart: (repoId: number, config: HistoryChartQuery = {}) =>
         ["repository", repoId, "history", "chart", config] as const,
     file: (repoId: number, revision: string, path: string) =>

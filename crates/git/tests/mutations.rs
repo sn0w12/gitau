@@ -256,6 +256,7 @@ async fn commit_detail_reports_per_file_stats() {
             CommitDetailQuery {
                 revision: RevisionSpec::head(),
                 detect_renames: false,
+                include_stats: true,
             },
             Default::default(),
         )

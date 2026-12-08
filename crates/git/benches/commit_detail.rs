@@ -103,6 +103,7 @@ fn bench_commit_detail(c: &mut Criterion) {
         let query = CommitDetailQuery {
             revision: RevisionSpec::head(),
             detect_renames,
+            include_stats: true,
         };
         let expected_files = if detect_renames {
             FILES

@@ -145,6 +145,7 @@ fn bench_huge(c: &mut Criterion) {
     let detail_query = CommitDetailQuery {
         revision: RevisionSpec::parse("HEAD").unwrap(),
         detect_renames: false,
+        include_stats: true,
     };
     c.bench_function("huge/commit-detail-cold", |b| {
         b.iter(|| {
@@ -153,6 +154,23 @@ fn bench_huge(c: &mut Criterion) {
             let detail = runtime().block_on(backend.commit_detail(
                 opened.id,
                 detail_query.clone(),
+                Default::default(),
+            ));
+            assert_eq!(detail.unwrap().detail.files.len(), 400);
+        })
+    });
+
+    let files_only_query = CommitDetailQuery {
+        include_stats: false,
+        ..detail_query.clone()
+    };
+    c.bench_function("huge/commit-detail-files-only", |b| {
+        b.iter(|| {
+            backend.clear_repository_caches(opened.id).unwrap();
+            backend.clear_repository_history_caches(opened.id).unwrap();
+            let detail = runtime().block_on(backend.commit_detail(
+                opened.id,
+                files_only_query.clone(),
                 Default::default(),
             ));
             assert_eq!(detail.unwrap().detail.files.len(), 400);

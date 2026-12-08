@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 
 import { useAppServices } from "@/contexts/services-context";
-import { remotesQuery } from "@/lib/backend/queries/repository-queries";
+import { remotesByPathQuery } from "@/lib/backend/queries/repository-queries";
 
 import { useRemotes, useRemotesByPath } from "./use-repository-queries";
 
@@ -9,6 +9,8 @@ export interface RepoIdentity {
     name: string;
     owner: string | undefined;
     initial: string;
+    remoteUrl: string | undefined;
+    remotesLoaded: boolean;
 }
 
 export function repoDisplayName(repoPath: string): string {
@@ -40,7 +42,10 @@ export function ownerFromRemote(
     return undefined;
 }
 
-export function formatRepoLabel(identity: RepoIdentity): string {
+export function formatRepoLabel(identity: {
+    name: string;
+    owner: string | undefined;
+}): string {
     return identity.owner
         ? `${identity.owner}/${identity.name}`
         : identity.name;
@@ -51,12 +56,15 @@ export function useRepoIdentity(
     repoPath: string
 ): RepoIdentity {
     const remotes = useRemotes(repoId);
-    return identityFromRemotes(repoPath, remotes.data);
+    return identityFromRemotes(repoPath, remotes.data, remotes.isFetched);
 }
 
-export function useRepoIdentityByPath(repoPath: string): RepoIdentity {
-    const remotes = useRemotesByPath(repoPath);
-    return identityFromRemotes(repoPath, remotes.data);
+export function useRepoIdentityByPath(
+    repoPath: string,
+    enabled = true
+): RepoIdentity {
+    const remotes = useRemotesByPath(enabled ? repoPath : undefined);
+    return identityFromRemotes(repoPath, remotes.data, remotes.isFetched);
 }
 
 function originUrl(
@@ -70,32 +78,37 @@ function originUrl(
 
 function identityFromRemotes(
     repoPath: string,
-    remotes: ReadonlyArray<{ name: string; url?: string }> | undefined
+    remotes: ReadonlyArray<{ name: string; url?: string }> | undefined,
+    remotesLoaded: boolean
 ): RepoIdentity {
     const name = repoDisplayName(repoPath);
-    const owner = ownerFromRemote(originUrl(remotes));
+    const remoteUrl = originUrl(remotes);
     return {
         name,
-        owner,
+        owner: ownerFromRemote(remoteUrl),
         initial: (name.charAt(0) || "R").toUpperCase(),
+        remoteUrl,
+        remotesLoaded,
     };
 }
 
 export interface RepoOwnerInput {
-    repoId: number;
     path: string;
 }
 
 // Per-repo hooks cannot be called from a map during render (hook-count
 // violation), so lists aggregate identity lookups through one useQueries call.
+// The path key is shared with the sidebar and home page, so opening the
+// palette reuses remotes those surfaces already fetched.
 export function useRepoIdentities(
-    repos: ReadonlyArray<RepoOwnerInput>
+    repos: ReadonlyArray<RepoOwnerInput>,
+    enabled = true
 ): Map<string, string | undefined> {
     const { backend } = useAppServices();
     const results = useQueries({
         queries: repos.map((repo) => ({
-            ...remotesQuery({ backend }, repo.repoId),
-            enabled: Number.isInteger(repo.repoId) && repo.repoId > 0,
+            ...remotesByPathQuery({ backend }, repo.path),
+            enabled: enabled && !!repo.path,
         })),
     });
 

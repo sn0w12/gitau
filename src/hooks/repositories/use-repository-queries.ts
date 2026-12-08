@@ -153,11 +153,15 @@ export function useRemoteRepoInfo(repoId: number | undefined) {
 
 export function useRemoteRepoInfoByPath(
     path: string | undefined,
-    options?: { enabled?: boolean }
+    options?: { enabled?: boolean; remoteUrl?: string }
 ) {
     const { backend } = useAppServices();
     return useQuery({
-        ...remoteRepoInfoByPathQuery({ backend }, path ?? ""),
+        ...remoteRepoInfoByPathQuery(
+            { backend },
+            path ?? "",
+            options?.remoteUrl
+        ),
         enabled: !!path && (options?.enabled ?? true),
     });
 }
@@ -246,10 +250,14 @@ export function usePrefetchHistoryChart(repoId: number) {
     }, [backend, queryClient, repoId]);
 }
 
-export function useCommitDetail(repoId: number, revision: string) {
+export function useCommitDetail(
+    repoId: number,
+    revision: string,
+    includeStats = true
+) {
     const { backend } = useAppServices();
     return useQuery({
-        ...commitDetailQuery({ backend }, repoId, revision),
+        ...commitDetailQuery({ backend }, repoId, revision, true, includeStats),
         enabled: hasValidRepoId(repoId),
     });
 }

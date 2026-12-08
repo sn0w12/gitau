@@ -37,6 +37,9 @@ impl Default for HistoryPageQuery {
 pub struct CommitDetailQuery {
     pub revision: RevisionSpec,
     pub detect_renames: bool,
+    /// Per-file line counts require reading every blob on both sides. Callers
+    /// that only need the file list can skip that pass.
+    pub include_stats: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

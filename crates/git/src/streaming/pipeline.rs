@@ -169,19 +169,25 @@ fn compute(job: &DiffJob, op: &Arc<DiffOperation>, tx: &Sender<DiffEvent>) -> Re
     let mut pending: BTreeMap<usize, PendingSection> = BTreeMap::new();
     let mut total_rows: u64 = 0u64;
 
+    // The pool's workers start with no telemetry scope; each section carries a
+    // clone so its span joins the stream trace instead of becoming a root.
+    let section_scope = telemetry::ScopeHandle::capture();
     section_pool().scope(|scope| {
         for (idx, plan) in plans.iter().enumerate() {
             if op.is_cancelled() {
                 break;
             }
             let done_tx = done_tx.clone();
+            let section_scope = section_scope.clone();
             scope.spawn(move |_| {
                 if op.is_cancelled() {
                     return;
                 }
-                if produce_section(job, op, idx, plan, &done_tx).is_err() {
-                    // Receiver gone or cancelled: stop producing.
-                }
+                telemetry::attach_scope(section_scope, || {
+                    if produce_section(job, op, idx, plan, &done_tx).is_err() {
+                        // Receiver gone or cancelled: stop producing.
+                    }
+                });
             });
         }
         drop(done_tx);
@@ -329,6 +335,7 @@ struct PendingSection {
 /// Materializes one section and ships its chunks with highlighting applied
 /// incrementally, so the first chunk's delivery cost covers only its own
 /// rows.
+#[telemetry::trace(skip = ["job", "op", "plan", "tx"])]
 fn produce_section(
     job: &DiffJob,
     op: &Arc<DiffOperation>,

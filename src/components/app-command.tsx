@@ -82,14 +82,10 @@ export function AppCommand() {
     const { invoke } = useAppCommands();
 
     const ownerInputs = useMemo(
-        () =>
-            repos.map((repo) => ({
-                repoId: repo.repoId || 0,
-                path: repo.path,
-            })),
+        () => repos.map((repo) => ({ path: repo.path })),
         [repos]
     );
-    const owners = useRepoIdentities(ownerInputs);
+    const owners = useRepoIdentities(ownerInputs, open);
 
     const paletteRepoId = repoIdFromPath(pathname);
     const repoEntry =

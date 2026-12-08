@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 // @vitest-environment jsdom
@@ -6,6 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CommitDiffView } from "@/components/diff/commit-diff-view";
 import { AppServicesContext } from "@/contexts/services-context";
 import type {
+    CommitDetail,
     DiffEvent,
     DiffRow,
     DiffRowKind,
@@ -75,6 +77,45 @@ function makeEvents(commitId: string): DiffEvent[] {
     ];
 }
 
+function detailFor(commitId: string): CommitDetail {
+    const signature = {
+        name: "Test",
+        email: "test@example.com",
+        timeSeconds: 0,
+        timeOffsetMinutes: 0,
+    };
+    return {
+        summary: {
+            id: "0".repeat(40),
+            treeId: "0".repeat(40),
+            parentIds: [],
+            summaryLine: commitId,
+            message: commitId,
+            author: signature,
+            committer: signature,
+            filesChanged: 1,
+            additions: 1,
+            deletions: 0,
+            tags: [],
+        },
+        files: [
+            {
+                path: `${commitId}/file.txt`,
+                kind: "modified",
+                additions: 1,
+                deletions: 0,
+                binary: false,
+                oldMode: null,
+                newMode: null,
+                oldId: null,
+                newId: null,
+            },
+        ],
+        totalAdditions: 1,
+        totalDeletions: 0,
+    };
+}
+
 describe("CommitDiffView session switching", () => {
     it("re-renders when switching between commits", async () => {
         seedSettingsForTests({ diffViewMode: "unified" });
@@ -116,23 +157,39 @@ describe("CommitDiffView session switching", () => {
         };
 
         const services = {
-            backend: { diff: diffClient },
+            backend: {
+                diff: diffClient,
+                history: {
+                    commitDetail: async (
+                        _repoId: number,
+                        revision: string
+                    ) => ({
+                        ok: true as const,
+                        value: detailFor(revision),
+                    }),
+                },
+            },
         } as unknown as AppServices;
 
         const container = document.createElement("div");
         document.body.appendChild(container);
         const root = createRoot(container);
+        const queryClient = new QueryClient({
+            defaultOptions: { queries: { retry: false } },
+        });
 
         function renderFor(commitId: string) {
             act(() => {
                 root.render(
-                    <AppServicesContext.Provider value={services}>
-                        <CommitDiffView
-                            repoId={1}
-                            commitId={commitId}
-                            dispatch={() => {}}
-                        />
-                    </AppServicesContext.Provider>
+                    <QueryClientProvider client={queryClient}>
+                        <AppServicesContext.Provider value={services}>
+                            <CommitDiffView
+                                repoId={1}
+                                commitId={commitId}
+                                dispatch={() => {}}
+                            />
+                        </AppServicesContext.Provider>
+                    </QueryClientProvider>
                 );
             });
         }

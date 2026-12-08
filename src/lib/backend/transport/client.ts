@@ -217,9 +217,15 @@ function createRawBackendClient() {
             commitDetail: (
                 repoId: number,
                 revision: string,
-                detectRenames?: boolean
+                detectRenames?: boolean,
+                includeStats?: boolean
             ) =>
-                commands.git_commit_detail({ repoId, revision, detectRenames }),
+                commands.git_commit_detail({
+                    repoId,
+                    revision,
+                    detectRenames,
+                    includeStats,
+                }),
             fileAtRevision: (repoId: number, revision: string, path: string) =>
                 commands.git_file_at_revision({ repoId, revision, path }),
             blame: (repoId: number, path: string, revision?: string) =>
@@ -576,8 +582,8 @@ function createRawBackendClient() {
 
         remoteInfo: {
             info: (repoId: number) => commands.git_remote_repo_info({ repoId }),
-            byPath: (path: string) =>
-                commands.git_remote_repo_info_by_path({ path }),
+            byPath: (path: string, remoteUrl?: string) =>
+                commands.git_remote_repo_info_by_path({ path, remoteUrl }),
         },
 
         remotes: {
@@ -1018,7 +1024,8 @@ function createRawBackendClient() {
             refresh: (remoteUrl: string) =>
                 commands.icon_refresh({ remoteUrl }),
             byRepo: (repoId: number) => commands.git_repo_icon({ repoId }),
-            byPath: (path: string) => commands.git_repo_icon_by_path({ path }),
+            byPath: (path: string, remoteUrl?: string) =>
+                commands.git_repo_icon_by_path({ path, remoteUrl }),
         },
 
         session: {

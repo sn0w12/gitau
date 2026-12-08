@@ -41,6 +41,10 @@ import { useActiveTabPathname } from "@/hooks/tabs/use-active-tab-pathname";
 import { useActiveTabRouter } from "@/hooks/tabs/use-active-tab-router";
 import { useInternalLink } from "@/hooks/tabs/use-internal-link";
 import { useOpenInNewTab } from "@/hooks/tabs/use-open-in-new-tab";
+import {
+    EAGER_REPO_COUNT,
+    useWarmAfterPaint,
+} from "@/hooks/use-warm-after-paint";
 import { EASE_SNAPPY } from "@/lib/motion";
 import { addExistingRepositoryFromDisk } from "@/lib/repositories/add-repository";
 import { isRepoPathname } from "@/lib/routing/active-route";
@@ -336,16 +340,22 @@ const RepoButton = memo(function RepoButton({
     index,
     modifiers,
     isSelected,
+    warm,
+    eager,
 }: {
     repoPath: string;
     repoId?: number;
     index: number;
     modifiers: Modifiers;
     isSelected: boolean;
+    warm: boolean;
+    eager: boolean;
 }) {
-    const avatar = useRepoAvatarByPath(repoPath);
+    const active = eager || warm;
+    const avatar = useRepoAvatarByPath(repoPath, active);
     const languageInfo = useRemoteRepoInfoByPath(repoPath, {
-        enabled: !avatar.icon,
+        enabled: active && avatar.remotesLoaded && !avatar.icon,
+        remoteUrl: avatar.remoteUrl,
     });
     const languageColor = avatar.icon
         ? undefined
@@ -459,6 +469,7 @@ function RegisteredRepoButtons() {
     const onRepoRoute = pathname !== null && isRepoPathname(pathname);
     const isSelected = (path: string) =>
         onRepoRoute && activeRepoPath?.toLowerCase() === path.toLowerCase();
+    const warm = useWarmAfterPaint();
     const restrictPinnedToList = useMemo(
         () => restrictToRepoList("pinned-repo-list"),
         []
@@ -505,6 +516,8 @@ function RegisteredRepoButtons() {
                                 index={index}
                                 modifiers={pinnedModifiers}
                                 isSelected={isSelected(entry.path)}
+                                warm={warm}
+                                eager={index < EAGER_REPO_COUNT}
                             />
                         ))}
                     </motion.div>
@@ -542,6 +555,8 @@ function RegisteredRepoButtons() {
                                 index={index}
                                 modifiers={listModifiers}
                                 isSelected={isSelected(entry.path)}
+                                warm={warm}
+                                eager={pinned.length + index < EAGER_REPO_COUNT}
                             />
                         ))}
                     </motion.div>

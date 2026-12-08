@@ -2124,7 +2124,7 @@ export interface CommandArgs {
     git_clone: { request: CloneRequest; onEvent: Channel<CloneEvent> };
     git_close_repository: { repoId: number };
     git_commit: { repoId: number; message: string; stageAll?: boolean; allowEmpty?: boolean; authorName?: string; authorEmail?: string; expectedGeneration?: number; onEvent: Channel<CommitHookEvent> };
-    git_commit_detail: { repoId: number; revision: string; detectRenames?: boolean };
+    git_commit_detail: { repoId: number; revision: string; detectRenames?: boolean; includeStats?: boolean };
     git_conflict_file: { repoId: number; path: string; stage: number };
     git_continue_rebase: { repoId: number; expectedGeneration?: number };
     git_create_branch: { repoId: number; name: string; startPoint?: string; force?: boolean; checkout?: boolean; expectedGeneration?: number };
@@ -2167,13 +2167,13 @@ export interface CommandArgs {
     git_read_worktree_text: { repoId: number; path: string };
     git_readme: { repoId: number };
     git_remote_repo_info: { repoId: number };
-    git_remote_repo_info_by_path: { path: string };
+    git_remote_repo_info_by_path: { path: string; remoteUrl?: string };
     git_remove_remote: { repoId: number; name: string; expectedGeneration?: number };
     git_remove_repository: { path: string; moveToTrash: boolean };
     git_remove_worktree: { repoId: number; name: string; force?: boolean; expectedGeneration?: number };
     git_rename_branch: { repoId: number; oldName: string; newName: string; force?: boolean; expectedGeneration?: number };
     git_repo_icon: { repoId: number };
-    git_repo_icon_by_path: { path: string };
+    git_repo_icon_by_path: { path: string; remoteUrl?: string };
     git_repository_snapshot: { repoId: number };
     git_reset: { repoId: number; kind: ResetKind; target: string; expectedGeneration?: number };
     git_resolve_conflict: { repoId: number; path: string; side: ResolveSide; expectedGeneration?: number };

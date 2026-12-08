@@ -16,15 +16,17 @@ pub async fn git_remote_repo_info(
 }
 
 /// Remote info for a repository addressed by path; used by the sidebar and
-/// home page so descriptions survive closing the last tab.
+/// home page so descriptions survive closing the last tab. A supplied origin
+/// URL is reused instead of reading the repository's remotes again.
 #[tauri::command]
 pub async fn git_remote_repo_info_by_path(
     state: SharedState<'_>,
     path: String,
+    remote_url: Option<String>,
 ) -> CommandResult<RemoteRepoInfo> {
     state
         .backend
-        .remote_repo_info_for_path(Path::new(&path))
+        .remote_repo_info_for_path_with_remote(Path::new(&path), remote_url)
         .await
         .map_err(to_serialized)
 }

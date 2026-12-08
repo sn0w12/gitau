@@ -7,6 +7,8 @@ export interface RepoAvatarInfo {
     name: string;
     owner: string | undefined;
     initial: string;
+    remoteUrl: string | undefined;
+    remotesLoaded: boolean;
     icon: CachedIcon | null | undefined;
 }
 
@@ -22,22 +24,35 @@ export function useRepoAvatar(
         name: identity.name,
         owner: identity.owner,
         initial: identity.initial,
+        remoteUrl: identity.remoteUrl,
+        remotesLoaded: identity.remotesLoaded,
         icon: icon.data,
     };
 }
 
 /**
  * Like `useRepoAvatar` but addressed by the durable path, so icons and
- * owner labels survive closing a repo's last tab.
+ * owner labels survive closing a repo's last tab. The icon lookup waits for
+ * remotes so it can hand the origin URL to the backend instead of a second
+ * remote read.
  */
-export function useRepoAvatarByPath(repoPath: string): RepoAvatarInfo {
-    const identity = useRepoIdentityByPath(repoPath);
-    const icon = useRepoIconByPath(repoPath);
+export function useRepoAvatarByPath(
+    repoPath: string,
+    enabled = true
+): RepoAvatarInfo {
+    const identity = useRepoIdentityByPath(repoPath, enabled);
+    const icon = useRepoIconByPath(
+        repoPath,
+        identity.remoteUrl,
+        enabled && identity.remotesLoaded
+    );
 
     return {
         name: identity.name,
         owner: identity.owner,
         initial: identity.initial,
+        remoteUrl: identity.remoteUrl,
+        remotesLoaded: identity.remotesLoaded,
         icon: icon.data,
     };
 }

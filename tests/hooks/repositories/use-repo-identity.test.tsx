@@ -12,12 +12,17 @@ import {
     useRepoIdentities,
 } from "@/hooks/repositories/use-repo-identity";
 
-const { fakeBackend, remoteCalls } = vi.hoisted(() => {
+const { fakeBackend, remoteCalls, pathCalls } = vi.hoisted(() => {
     const remoteCalls: number[] = [];
+    const pathCalls: string[] = [];
     type Remote = { name: string; url?: string };
     const remotesByRepo = new Map<number, Remote[]>([
         [1, [{ name: "origin", url: "https://github.com/octo/alpha.git" }]],
         [2, [{ name: "upstream", url: "git@gitlab.com:beta-group/beta.git" }]],
+    ]);
+    const remotesByPath = new Map<string, Remote[]>([
+        ["C:\\repos\\alpha", remotesByRepo.get(1)!],
+        ["C:\\repos\\beta", remotesByRepo.get(2)!],
     ]);
     const fakeBackend = {
         remotes: {
@@ -30,9 +35,18 @@ const { fakeBackend, remoteCalls } = vi.hoisted(() => {
                     value: remotesByRepo.get(repoId) ?? [],
                 };
             },
+            listByPath: async (
+                path: string
+            ): Promise<{ ok: true; value: Remote[] }> => {
+                pathCalls.push(path);
+                return {
+                    ok: true,
+                    value: remotesByPath.get(path) ?? [],
+                };
+            },
         },
     };
-    return { fakeBackend, remoteCalls };
+    return { fakeBackend, remoteCalls, pathCalls };
 });
 
 vi.mock("@/contexts/services-context", () => ({
@@ -69,12 +83,12 @@ describe("ownerFromRemote", () => {
 
 describe("formatRepoLabel", () => {
     it("prefixes the owner when known", () => {
-        expect(
-            formatRepoLabel({ name: "demo", owner: "octo", initial: "D" })
-        ).toBe("octo/demo");
-        expect(
-            formatRepoLabel({ name: "demo", owner: undefined, initial: "D" })
-        ).toBe("demo");
+        expect(formatRepoLabel({ name: "demo", owner: "octo" })).toBe(
+            "octo/demo"
+        );
+        expect(formatRepoLabel({ name: "demo", owner: undefined })).toBe(
+            "demo"
+        );
     });
 });
 
@@ -130,6 +144,7 @@ describe("useRepoIdentity", () => {
 describe("useRepoIdentities", () => {
     beforeEach(() => {
         remoteCalls.length = 0;
+        pathCalls.length = 0;
     });
     afterEach(() => {
         cleanup();
@@ -139,9 +154,9 @@ describe("useRepoIdentities", () => {
         const captured: { owners?: Map<string, string | undefined> } = {};
         function Harness() {
             const owners = useRepoIdentities([
-                { repoId: 1, path: "C:\\repos\\alpha" },
-                { repoId: 2, path: "C:\\repos\\beta" },
-                { repoId: 3, path: "C:\\repos\\gamma" },
+                { path: "C:\\repos\\alpha" },
+                { path: "C:\\repos\\beta" },
+                { path: "C:\\repos\\gamma" },
             ]);
             useEffect(() => {
                 captured.owners = owners;
@@ -155,15 +170,16 @@ describe("useRepoIdentities", () => {
         );
         expect(captured.owners?.get("C:\\repos\\beta")).toBe("beta-group");
         expect(captured.owners?.get("C:\\repos\\gamma")).toBeUndefined();
+        expect(pathCalls).toHaveLength(3);
     });
 
-    it("skips unbound entries without backend calls", async () => {
+    it("does not query while the palette is closed", async () => {
         function Harness() {
-            useRepoIdentities([{ repoId: 0, path: "C:\\repos\\alpha" }]);
+            useRepoIdentities([{ path: "C:\\repos\\alpha" }], false);
             return null;
         }
 
         renderWithClient(<Harness />);
-        await waitFor(() => expect(remoteCalls).toHaveLength(0));
+        await waitFor(() => expect(pathCalls).toHaveLength(0));
     });
 });

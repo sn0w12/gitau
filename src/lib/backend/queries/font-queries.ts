@@ -9,12 +9,15 @@ interface FontQueryDeps {
     backend: BackendClient;
 }
 
-/** Installed font families; the backend caches them for the process. */
+/**
+ * Installed font families. The backend serves a disk copy and refreshes it in
+ * the background, so a short stale time lets a later visit pick up the refresh.
+ */
 export function systemFontsQuery(deps: FontQueryDeps) {
     return queryOptions({
         queryKey: fontKeys.system,
         queryFn: async () => expectOk(await deps.backend.fonts.list()),
-        staleTime: Number.POSITIVE_INFINITY,
+        staleTime: 60_000,
         retry: false,
     });
 }

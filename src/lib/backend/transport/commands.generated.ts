@@ -17,8 +17,9 @@ export const commands = {
         invokeCommand<CommandResults["app_launch_ready"]>("app_launch_ready", { args }),
     /**
      * Families installed on this machine, used as the choices for the font
-     * settings. Enumeration touches every font file, so it is cached for the
-     * life of the process, including concurrent startup and Settings requests.
+     * settings. Enumeration touches every font file, so a disk copy is served
+     * immediately and one background refresh keeps it current without blocking
+     * the first Settings visit after a launch.
      */
     fonts_list: () =>
         invokeCommand<CommandResults["fonts_list"]>("fonts_list"),
@@ -309,7 +310,8 @@ export const commands = {
         invokeCommand<CommandResults["git_remote_repo_info"]>("git_remote_repo_info", { args }),
     /**
      * Remote info for a repository addressed by path; used by the sidebar and
-     * home page so descriptions survive closing the last tab.
+     * home page so descriptions survive closing the last tab. A supplied origin
+     * URL is reused instead of reading the repository's remotes again.
      */
     git_remote_repo_info_by_path: (args: CommandArgs["git_remote_repo_info_by_path"]) =>
         invokeCommand<CommandResults["git_remote_repo_info_by_path"]>("git_remote_repo_info_by_path", { args }),

@@ -95,8 +95,16 @@ pub async fn git_commit_detail(
     repo_id: u64,
     revision: String,
     detect_renames: Option<bool>,
+    include_stats: Option<bool>,
 ) -> CommandResult<git::domain::CommitDetail> {
-    telemetry::scope(commit_detail(state, repo_id, revision, detect_renames)).await
+    telemetry::scope(commit_detail(
+        state,
+        repo_id,
+        revision,
+        detect_renames,
+        include_stats,
+    ))
+    .await
 }
 
 #[telemetry::trace(
@@ -108,11 +116,14 @@ async fn commit_detail(
     repo_id: u64,
     revision: String,
     detect_renames: Option<bool>,
+    include_stats: Option<bool>,
 ) -> CommandResult<git::domain::CommitDetail> {
     let detect_renames = detect_renames.unwrap_or(true);
+    let include_stats = include_stats.unwrap_or(true);
     let query = CommitDetailQuery {
         revision: git::domain::RevisionSpec::parse(&revision).map_err(to_serialized)?,
         detect_renames,
+        include_stats,
     };
     let detail = state
         .backend

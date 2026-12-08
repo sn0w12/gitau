@@ -33,6 +33,10 @@ const POINT_RECORD_LEN: usize = 41;
 /// `oid + time + additions + deletions + files_changed + flags`.
 const POINT_BODY_LEN: usize = 20 + 8 + 4 + 4 + 4 + 1;
 
+const WALK_MAGIC: &[u8; 4] = b"GTWK";
+const WALK_VERSION: u32 = 1;
+const WALK_HEADER_LEN: usize = 56;
+
 const CHART_MAGIC: &[u8; 4] = b"GTCH";
 const CHART_VERSION: u32 = 1;
 const CHART_HEADER_LEN: usize = 50;
@@ -63,6 +67,24 @@ pub struct StoredChart {
 
 pub fn points_path(base: &Path, repo_root: &Path) -> PathBuf {
     base.join(format!("points-{}.bin", repo_slug(repo_root)))
+}
+
+pub fn walk_path(
+    base: &Path,
+    repo_root: &Path,
+    tip: [u8; OID_LEN],
+    exclusions: &[[u8; OID_LEN]],
+) -> PathBuf {
+    base.join(format!(
+        "walk-{}-{}-{:016x}.bin",
+        repo_slug(repo_root),
+        hex_oid(tip),
+        exclusions_fingerprint(exclusions)
+    ))
+}
+
+fn hex_oid(oid: [u8; OID_LEN]) -> String {
+    oid.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 pub fn chart_path(
@@ -260,6 +282,70 @@ pub fn save_points(
     put_u32(&mut out, OID_LEN as u32);
     put_u32(&mut out, records.len() as u32);
     out.extend_from_slice(&tip);
+    put_u64(&mut out, body.len() as u64);
+    put_u32(&mut out, fnv1a64(&body) as u32);
+    out.extend_from_slice(&body);
+
+    write_atomic(path, &out)
+}
+
+pub fn load_walk(
+    path: &Path,
+    tip: [u8; OID_LEN],
+    exclusions_fingerprint: u64,
+) -> Option<Vec<[u8; OID_LEN]>> {
+    let bytes = std::fs::read(path).ok()?;
+    if bytes.len() < WALK_HEADER_LEN || &bytes[0..4] != WALK_MAGIC {
+        return None;
+    }
+    if read_u32(&bytes, 4)? != WALK_VERSION {
+        return None;
+    }
+    if read_u32(&bytes, 8)? as usize != OID_LEN {
+        return None;
+    }
+    let count = read_u32(&bytes, 12)? as usize;
+    if read_oid(&bytes, 16)? != tip {
+        return None;
+    }
+    if read_u64(&bytes, 36)? != exclusions_fingerprint {
+        return None;
+    }
+    let body_len = read_u64(&bytes, 44)? as usize;
+    let checksum = read_u32(&bytes, 52)?;
+    if body_len != count * OID_LEN {
+        return None;
+    }
+    let body = bytes.get(WALK_HEADER_LEN..WALK_HEADER_LEN + body_len)?;
+    if fnv1a64(body) as u32 != checksum {
+        return None;
+    }
+
+    let mut oids = Vec::with_capacity(count);
+    for index in 0..count {
+        oids.push(read_oid(body, index * OID_LEN)?);
+    }
+    Some(oids)
+}
+
+pub fn save_walk(
+    path: &Path,
+    tip: [u8; OID_LEN],
+    exclusions_fingerprint: u64,
+    oids: &[[u8; OID_LEN]],
+) -> std::io::Result<()> {
+    let mut body = Vec::with_capacity(oids.len() * OID_LEN);
+    for oid in oids {
+        body.extend_from_slice(oid);
+    }
+
+    let mut out = Vec::with_capacity(WALK_HEADER_LEN + body.len());
+    out.extend_from_slice(WALK_MAGIC);
+    put_u32(&mut out, WALK_VERSION);
+    put_u32(&mut out, OID_LEN as u32);
+    put_u32(&mut out, oids.len() as u32);
+    out.extend_from_slice(&tip);
+    put_u64(&mut out, exclusions_fingerprint);
     put_u64(&mut out, body.len() as u64);
     put_u32(&mut out, fnv1a64(&body) as u32);
     out.extend_from_slice(&body);
@@ -597,5 +683,33 @@ mod tests {
         let loaded = load_points(&path).unwrap();
         assert!(loaded.records.is_empty());
         assert_eq!(loaded.tip, [0u8; OID_LEN]);
+    }
+
+    #[test]
+    fn walk_round_trips_and_rejects_a_different_tip() {
+        let dir = tempfile::tempdir().unwrap();
+        let tip = [3u8; OID_LEN];
+        let exclusions = [[4u8; OID_LEN]];
+        let path = walk_path(dir.path(), Path::new("/repos/example"), tip, &exclusions);
+        let oids = vec![[1u8; OID_LEN], [2u8; OID_LEN]];
+        save_walk(&path, tip, exclusions_fingerprint(&exclusions), &oids).unwrap();
+
+        assert_eq!(
+            load_walk(&path, tip, exclusions_fingerprint(&exclusions)),
+            Some(oids)
+        );
+        assert!(load_walk(&path, [9u8; OID_LEN], exclusions_fingerprint(&exclusions)).is_none());
+        assert!(load_walk(&path, tip, 0).is_none());
+    }
+
+    #[test]
+    fn walk_files_are_keyed_by_tip_and_exclusions() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = Path::new("/repos/example");
+        let a = walk_path(dir.path(), root, [1u8; OID_LEN], &[]);
+        let b = walk_path(dir.path(), root, [2u8; OID_LEN], &[]);
+        let c = walk_path(dir.path(), root, [1u8; OID_LEN], &[[5u8; OID_LEN]]);
+        assert_ne!(a, b);
+        assert_ne!(a, c);
     }
 }

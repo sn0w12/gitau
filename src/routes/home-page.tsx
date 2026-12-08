@@ -3,6 +3,7 @@ import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import { useSelector } from "@tanstack/react-store";
 import { GitFork, Star } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
+import { useEffect, useState } from "react";
 
 import { RepoContextMenu } from "@/components/repo/repo-context-menu";
 import { RepoLabel } from "@/components/repo/repo-label";
@@ -18,6 +19,10 @@ import { useRepoAvatarByPath } from "@/hooks/repositories/use-repo-avatar";
 import { useRemoteRepoInfoByPath } from "@/hooks/repositories/use-repository-queries";
 import { useSettingValue } from "@/hooks/settings/use-setting";
 import { useInternalLink } from "@/hooks/tabs/use-internal-link";
+import {
+    EAGER_REPO_COUNT,
+    useWarmAfterPaint,
+} from "@/hooks/use-warm-after-paint";
 import type { LanguageShare } from "@/lib/backend/protocol";
 import { EASE_SNAPPY } from "@/lib/motion";
 import type { RepositoryEntry } from "@/stores/repository-store";
@@ -32,6 +37,30 @@ import { setSetting } from "@/stores/settings-store";
 
 const REPO_TRANSITION = { duration: 0.2, ease: EASE_SNAPPY } as const;
 
+/**
+ * Mounts the first screenful of cards so the first frame does not pay for the
+ * whole grid, then raises the limit once the browser is idle.
+ */
+function useProgressiveLimit(total: number): number {
+    const [limit, setLimit] = useState(() => Math.min(total, EAGER_REPO_COUNT));
+
+    useEffect(() => {
+        if (limit >= total) return;
+        if ("requestIdleCallback" in window) {
+            const id = window.requestIdleCallback(() => setLimit(total), {
+                timeout: 300,
+            });
+            return () => window.cancelIdleCallback(id);
+        }
+        const frame = requestAnimationFrame(() =>
+            setLimit((current) => Math.max(current, total))
+        );
+        return () => cancelAnimationFrame(frame);
+    }, [limit, total]);
+
+    return limit;
+}
+
 export function HomePage() {
     const pinnedRepos = useSettingValue("pinnedRepos");
     const pinned = useSelector(repositoryStore, (state) =>
@@ -40,6 +69,10 @@ export function HomePage() {
     const unpinned = useSelector(repositoryStore, (state) =>
         selectUnpinnedRepoEntries(state, pinnedRepos)
     );
+    const limit = useProgressiveLimit(pinned.length + unpinned.length);
+    const warm = useWarmAfterPaint();
+    const shownPinned = pinned.slice(0, limit);
+    const shownUnpinned = unpinned.slice(0, Math.max(0, limit - pinned.length));
 
     return (
         <ScrollArea className="size-full">
@@ -69,11 +102,13 @@ export function HomePage() {
                                     }
                                 }}
                             >
-                                {pinned.map((entry, index) => (
+                                {shownPinned.map((entry, index) => (
                                     <RepoCard
                                         key={entry.path}
                                         repo={entry}
                                         index={index}
+                                        warm={warm}
+                                        eager={index < EAGER_REPO_COUNT}
                                     />
                                 ))}
                             </DragDropProvider>
@@ -93,11 +128,16 @@ export function HomePage() {
                                     }
                                 }}
                             >
-                                {unpinned.map((entry, index) => (
+                                {shownUnpinned.map((entry, index) => (
                                     <RepoCard
                                         key={entry.path}
                                         repo={entry}
                                         index={index}
+                                        warm={warm}
+                                        eager={
+                                            pinned.length + index <
+                                            EAGER_REPO_COUNT
+                                        }
                                     />
                                 ))}
                             </DragDropProvider>
@@ -109,10 +149,24 @@ export function HomePage() {
     );
 }
 
-function RepoCard({ repo, index }: { repo: RepositoryEntry; index: number }) {
-    const avatar = useRepoAvatarByPath(repo.path);
+function RepoCard({
+    repo,
+    index,
+    warm,
+    eager,
+}: {
+    repo: RepositoryEntry;
+    index: number;
+    warm: boolean;
+    eager: boolean;
+}) {
+    const active = eager || warm;
+    const avatar = useRepoAvatarByPath(repo.path, active);
     const link = useInternalLink();
-    const infoQuery = useRemoteRepoInfoByPath(repo.path);
+    const infoQuery = useRemoteRepoInfoByPath(repo.path, {
+        enabled: active && avatar.remotesLoaded,
+        remoteUrl: avatar.remoteUrl,
+    });
     const { ref } = useSortable({ id: repo.path, index });
     const info = infoQuery.data ?? {};
     const description = info?.description;

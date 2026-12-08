@@ -14,6 +14,23 @@ use crate::engines::git2::session::Git2Session;
 use crate::error::{GitError, Result};
 use crate::runtime::history_cache::CommitStatPoint;
 
+#[telemetry::trace(skip = ["walk"])]
+fn collect_walk(walk: git2::Revwalk<'_>) -> Result<Vec<git2::Oid>> {
+    let mut oids = Vec::new();
+    for info in walk {
+        if oids.len() >= crate::runtime::history_cache::MAX_WALK_ENTRIES {
+            break;
+        }
+        oids.push(info.map_err(|e| GitError::Internal {
+            message: e.to_string(),
+        })?);
+    }
+    telemetry::context! {
+        "commits" => oids.len() as u64,
+    };
+    Ok(oids)
+}
+
 #[telemetry::trace(skip = [
     "cloned",
     "enumerate",
@@ -36,6 +53,7 @@ pub fn history_page(
     generation: Generation,
     cache: &Mutex<crate::runtime::history_cache::HistoryCache>,
     head_tip: Option<git2::Oid>,
+    walk_store: Option<&std::path::Path>,
 ) -> Result<HistoryPage> {
     if query.limit == 0 || query.limit > 10_000 {
         return Err(GitError::invalid_input("limit must be in 1..=10000"));
@@ -70,31 +88,86 @@ pub fn history_page(
         // of re-walking and discarding `skip` commits every call.
         let walk_key = crate::runtime::history_cache::WalkKey {
             tip: Some(oid_bytes(tip)),
-            exclusions,
+            exclusions: exclusions.clone(),
         };
         let cached_walk = { cache.lock().unwrap().walk(&walk_key) };
         let list = match cached_walk {
-            Some(list) => list,
+            Some(list) => {
+                telemetry::context! {
+                    "walk_source" => "memory",
+                };
+                list
+            }
             None => {
-                let mut walk = repo.revwalk()?;
-                walk.push(tip)?;
-                // TOPOLOGICAL keeps children before parents when timestamps tie (fast
-                // scripted histories often share one second).
-                walk.set_sorting(Sort::TIME | Sort::TOPOLOGICAL)?;
-                for spec in &query.exclude_reachable_from {
-                    let hidden = resolve_tip(repo, Some(spec))?;
-                    walk.hide(hidden)?;
-                }
-                let mut oids = Vec::new();
-                for info in walk {
-                    if oids.len() >= crate::runtime::history_cache::MAX_WALK_ENTRIES {
-                        break;
+                let stored = walk_store.and_then(|base| {
+                    let path = crate::runtime::stats_store::walk_path(
+                        base,
+                        repo.path(),
+                        oid_bytes(tip),
+                        &exclusions,
+                    );
+                    crate::runtime::stats_store::load_walk(
+                        &path,
+                        oid_bytes(tip),
+                        crate::runtime::stats_store::exclusions_fingerprint(&exclusions),
+                    )
+                });
+                let list = match stored {
+                    Some(oids) => {
+                        telemetry::context! {
+                            "walk_source" => "disk",
+                        };
+                        Arc::new(
+                            oids.into_iter()
+                                .map(|bytes| {
+                                    git2::Oid::from_bytes(&bytes).map_err(|error| {
+                                        GitError::Internal {
+                                            message: error.to_string(),
+                                        }
+                                    })
+                                })
+                                .collect::<Result<Vec<_>>>()?,
+                        )
                     }
-                    oids.push(info.map_err(|e| GitError::Internal {
-                        message: e.to_string(),
-                    })?);
-                }
-                let list = Arc::new(oids);
+                    None => {
+                        telemetry::context! {
+                            "walk_source" => "walk",
+                        };
+                        let mut walk = repo.revwalk()?;
+                        walk.push(tip)?;
+                        // TOPOLOGICAL keeps children before parents when timestamps tie (fast
+                        // scripted histories often share one second).
+                        walk.set_sorting(Sort::TIME | Sort::TOPOLOGICAL)?;
+                        for spec in &query.exclude_reachable_from {
+                            let hidden = resolve_tip(repo, Some(spec))?;
+                            walk.hide(hidden)?;
+                        }
+                        let oids = collect_walk(walk)?;
+                        if let Some(base) = walk_store {
+                            let path = crate::runtime::stats_store::walk_path(
+                                base,
+                                repo.path(),
+                                oid_bytes(tip),
+                                &exclusions,
+                            );
+                            let bytes: Vec<[u8; 20]> = oids
+                                .iter()
+                                .map(|oid| {
+                                    let mut bytes = [0u8; 20];
+                                    bytes.copy_from_slice(oid.as_bytes());
+                                    bytes
+                                })
+                                .collect();
+                            let _ = crate::runtime::stats_store::save_walk(
+                                &path,
+                                oid_bytes(tip),
+                                crate::runtime::stats_store::exclusions_fingerprint(&exclusions),
+                                &bytes,
+                            );
+                        }
+                        Arc::new(oids)
+                    }
+                };
                 cache
                     .lock()
                     .unwrap()

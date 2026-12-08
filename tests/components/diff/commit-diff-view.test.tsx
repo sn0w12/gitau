@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import type { ReactElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -7,10 +8,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommitDiffView } from "@/components/diff/commit-diff-view";
 import { AppServicesContext } from "@/contexts/services-context";
 import type {
+    CommitDetail,
     DiffEvent,
+    DiffRequest,
     DiffRow,
     DiffRowKind,
+    FileChangeStat,
     RangeResult,
+    SectionMeta,
 } from "@/lib/backend/protocol";
 import { diffSessionRegistry } from "@/lib/backend/streams/diff-session-registry";
 import type { AppServices } from "@/lib/bootstrap/app-runtime";
@@ -43,7 +48,58 @@ function row(kind: DiffRowKind, content: string): DiffRow {
     return { kind, content };
 }
 
-function fakeBackend(events: DiffEvent[], message = "Fix the bar") {
+const signature = {
+    name: "Test",
+    email: "test@example.com",
+    timeSeconds: 0,
+    timeOffsetMinutes: 0,
+};
+
+function fileFor(section: SectionMeta): FileChangeStat {
+    return {
+        path: section.path,
+        oldPath: section.oldPath,
+        kind: section.kind,
+        additions: 0,
+        deletions: 0,
+        binary: section.binary,
+        oldMode: null,
+        newMode: null,
+        oldId: null,
+        newId: null,
+    };
+}
+
+function commitDetailFor(events: DiffEvent[], message: string): CommitDetail {
+    const started = events.find((event) => event.event === "started");
+    const files =
+        started?.event === "started" ? started.sections.map(fileFor) : [];
+    return {
+        summary: {
+            id: "0".repeat(40),
+            treeId: "0".repeat(40),
+            parentIds: [],
+            summaryLine: message.split("\n")[0],
+            message,
+            author: signature,
+            committer: signature,
+            filesChanged: files.length,
+            additions: 0,
+            deletions: 0,
+            tags: [],
+        },
+        files,
+        totalAdditions: 0,
+        totalDeletions: 0,
+    };
+}
+
+function fakeBackend(
+    events: DiffEvent[],
+    message = "Fix the bar",
+    files?: FileChangeStat[],
+    emitEvents = true
+) {
     const withMessage = events.map((event) =>
         event.event === "started"
             ? {
@@ -55,16 +111,40 @@ function fakeBackend(events: DiffEvent[], message = "Fix the bar") {
               }
             : event
     );
+    const detail = {
+        ...commitDetailFor(events, message),
+        ...(files ? { files } : {}),
+    };
     const backend = {
+        history: {
+            commitDetail: async () => ({ ok: true as const, value: detail }),
+        },
         diff: {
             open: async (
                 _repoId: number,
-                _request: unknown,
+                request: DiffRequest | undefined,
                 onEvent: (event: DiffEvent) => void
             ) => {
-                queueMicrotask(() => {
-                    for (const event of withMessage) onEvent(event);
-                });
+                const paths = request?.paths;
+                const allowed = new Set(
+                    withMessage
+                        .flatMap((event) =>
+                            event.event === "started" ? event.sections : []
+                        )
+                        .filter(
+                            (section) => !paths || paths.includes(section.path)
+                        )
+                        .map((section) => section.sectionId)
+                );
+                const filtered = withMessage.filter(
+                    (event) =>
+                        !("sectionId" in event) || allowed.has(event.sectionId)
+                );
+                if (emitEvents) {
+                    queueMicrotask(() => {
+                        for (const event of filtered) onEvent(event);
+                    });
+                }
                 return { ok: true as const, value: 1 };
             },
             readRange: async (): Promise<{ ok: true; value: RangeResult }> => ({
@@ -207,11 +287,16 @@ function renderWith(backend: AppServices, ui: ReactElement) {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
+    const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+    });
     act(() => {
         root.render(
-            <AppServicesContext.Provider value={backend}>
-                {ui}
-            </AppServicesContext.Provider>
+            <QueryClientProvider client={queryClient}>
+                <AppServicesContext.Provider value={backend}>
+                    {ui}
+                </AppServicesContext.Provider>
+            </QueryClientProvider>
         );
     });
     return {
@@ -419,20 +504,30 @@ describe("CommitDiffView", () => {
     it("keeps the previous commit's diff painted while the next one opens", async () => {
         seedSettingsForTests({ diffViewMode: "unified" });
         const emitting = fakeBackend(eventsForTwoFiles());
-        const silent = fakeBackend([]);
+        const silent = fakeBackend(
+            eventsForTwoFiles(),
+            "Fix the bar",
+            undefined,
+            false
+        );
         const container = document.createElement("div");
         document.body.appendChild(container);
         const root = createRoot(container);
+        const queryClient = new QueryClient({
+            defaultOptions: { queries: { retry: false } },
+        });
         const render = (backend: AppServices, commitId: string) => {
             act(() => {
                 root.render(
-                    <AppServicesContext.Provider value={backend}>
-                        <CommitDiffView
-                            repoId={1}
-                            commitId={commitId}
-                            dispatch={() => {}}
-                        />
-                    </AppServicesContext.Provider>
+                    <QueryClientProvider client={queryClient}>
+                        <AppServicesContext.Provider value={backend}>
+                            <CommitDiffView
+                                repoId={1}
+                                commitId={commitId}
+                                dispatch={() => {}}
+                            />
+                        </AppServicesContext.Provider>
+                    </QueryClientProvider>
                 );
             });
         };
