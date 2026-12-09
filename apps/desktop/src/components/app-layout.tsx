@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { ConfirmProvider } from "@/contexts/confirm-context";
+import { WorkspacesDialogProvider } from "@/contexts/workspaces-dialog-context";
 import { useInputModality } from "@/hooks/use-input-modality";
 import { useInsetBackdropClip } from "@/hooks/use-inset-backdrop-clip";
 
@@ -26,22 +27,27 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <ModalBackdrop />
             <ToastProvider>
                 <ConfirmProvider>
-                    <AppShortcuts />
-                    <Titlebar />
-                    <SidebarProvider open={false} className="min-h-0 flex-1">
-                        <AppSidebar />
-                        <SidebarInset className="min-h-0">
-                            <div className="min-h-0 flex-1 overflow-hidden">
-                                <ExternalLinkGuard />
-                                <SelectionContextMenu />
-                                <AppCommand />
-                                <AppShortcutsHelp />
-                                <UpdateChecker />
-                                <OnboardingDialog />
-                                {children}
-                            </div>
-                        </SidebarInset>
-                    </SidebarProvider>
+                    <WorkspacesDialogProvider>
+                        <AppShortcuts />
+                        <Titlebar />
+                        <SidebarProvider
+                            open={false}
+                            className="min-h-0 flex-1"
+                        >
+                            <AppSidebar />
+                            <SidebarInset className="min-h-0">
+                                <div className="min-h-0 flex-1 overflow-hidden">
+                                    <ExternalLinkGuard />
+                                    <SelectionContextMenu />
+                                    <AppCommand />
+                                    <AppShortcutsHelp />
+                                    <UpdateChecker />
+                                    <OnboardingDialog />
+                                    {children}
+                                </div>
+                            </SidebarInset>
+                        </SidebarProvider>
+                    </WorkspacesDialogProvider>
                 </ConfirmProvider>
             </ToastProvider>
         </div>

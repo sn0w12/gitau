@@ -12,6 +12,12 @@ import {
 } from "@/lib/bootstrap/session-persistence";
 import { appStore, openTab, createTabRecord } from "@/stores/app-store";
 import { repositoryStore, ensureRepo } from "@/stores/repository-store";
+import {
+    createWorkspace,
+    resetWorkspaceStoreForTests,
+    setActiveWorkspace,
+    workspaceStore,
+} from "@/stores/workspace-store";
 
 function fakeBackend(
     open: (
@@ -46,6 +52,7 @@ function resetStores() {
         activeTabId: null,
     }));
     repositoryStore.setState(() => ({ entries: new Map() }));
+    resetWorkspaceStoreForTests();
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -302,6 +309,48 @@ describe("session restore", () => {
 
         hydrateSession({ version: 1, tabs: [], activeTabId: null });
         expect(isScreenshotSession()).toBe(false);
+    });
+});
+
+describe("workspace session state", () => {
+    beforeEach(resetStores);
+
+    it("restores workspace membership and the active selection", () => {
+        hydrateSession({
+            version: 1,
+            tabs: [],
+            activeTabId: null,
+            repositories: [
+                { path: "/repo/a", addedAt: 1 },
+                { path: "/repo/b", addedAt: 2 },
+            ],
+            workspaces: [
+                {
+                    id: "w1",
+                    name: "Client A",
+                    repoPaths: ["/repo/a", "/gone"],
+                },
+            ],
+            activeWorkspaceId: "w1",
+        });
+
+        expect(workspaceStore.state.workspaces).toEqual([
+            { id: "w1", name: "Client A", repoPaths: ["/repo/a"] },
+        ]);
+        expect(workspaceStore.state.activeWorkspaceId).toBe("w1");
+    });
+
+    it("persists workspaces and the active selection", () => {
+        ensureRepo("/repo/a");
+        const id = createWorkspace("Client A")!;
+        setActiveWorkspace(id);
+
+        const doc = currentSessionDocument();
+
+        expect(doc.workspaces).toEqual([
+            { id, name: "Client A", repoPaths: [] },
+        ]);
+        expect(doc.activeWorkspaceId).toBe(id);
     });
 });
 

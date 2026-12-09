@@ -191,6 +191,37 @@ export function moveRepo(
     });
 }
 
+export function moveRepoBefore(
+    path: string,
+    referencePath: string | null
+): void {
+    const lowered = path.toLowerCase();
+    repositoryStore.setState((state) => {
+        const keys = [...state.entries.keys()];
+        const from = keys.findIndex((key) => key.toLowerCase() === lowered);
+        if (from === -1) return state;
+        const moved = keys[from];
+        const rest = keys.filter((_, index) => index !== from);
+        let insertAt = rest.length;
+        if (referencePath !== null) {
+            const reference = referencePath.toLowerCase();
+            insertAt = rest.findIndex((key) => key.toLowerCase() === reference);
+            if (insertAt === -1) return state;
+        }
+        const next = [
+            ...rest.slice(0, insertAt),
+            moved,
+            ...rest.slice(insertAt),
+        ];
+        if (next.every((key, index) => key === keys[index])) return state;
+        return {
+            entries: new Map(
+                next.map((key) => [key, state.entries.get(key)!] as const)
+            ),
+        };
+    });
+}
+
 function moveUnpinnedInState(
     state: RepositoryState,
     lowered: string,

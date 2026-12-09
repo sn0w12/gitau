@@ -3,6 +3,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import {
     ensureRepo,
     moveRepo,
+    moveRepoBefore,
     registerOpen,
     removeRepo,
     reorderPinnedRepos,
@@ -76,6 +77,47 @@ describe("repository store ordering", () => {
 
         moveRepo("/missing", 0);
         moveRepo("/a", 0);
+        expect(repositoryStore.state).toBe(before);
+    });
+
+    it("moves a repo immediately before a reference path", () => {
+        ensureRepo("/a");
+        ensureRepo("/b");
+        ensureRepo("/c");
+
+        moveRepoBefore("/c", "/a");
+        expect(paths()).toEqual(["/c", "/a", "/b"]);
+
+        moveRepoBefore("/c", "/b");
+        expect(paths()).toEqual(["/a", "/c", "/b"]);
+    });
+
+    it("moves to the end when the reference path is null", () => {
+        ensureRepo("/a");
+        ensureRepo("/b");
+        ensureRepo("/c");
+
+        moveRepoBefore("/a", null);
+        expect(paths()).toEqual(["/b", "/c", "/a"]);
+    });
+
+    it("preserves the order of untouched repos and matches paths case-insensitively", () => {
+        ensureRepo("/Alpha");
+        ensureRepo("/beta");
+        ensureRepo("/gamma");
+
+        moveRepoBefore("/alpha", "/gamma");
+        expect(paths()).toEqual(["/beta", "/Alpha", "/gamma"]);
+    });
+
+    it("no-ops for unknown paths, unknown references, and unchanged positions", () => {
+        ensureRepo("/a");
+        ensureRepo("/b");
+        const before = repositoryStore.state;
+
+        moveRepoBefore("/missing", "/a");
+        moveRepoBefore("/a", "/missing");
+        moveRepoBefore("/a", "/b");
         expect(repositoryStore.state).toBe(before);
     });
 });

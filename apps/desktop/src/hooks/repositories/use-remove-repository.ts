@@ -15,6 +15,7 @@ import type { TabRecord } from "@/stores/app-store";
 import { appStore, openTab, updateTab } from "@/stores/app-store";
 import { getEntryByPath, removeRepo } from "@/stores/repository-store";
 import { disposeRuntime, getRuntime } from "@/stores/tab-runtime";
+import { removeRepoFromAllWorkspaces } from "@/stores/workspace-store";
 
 export type RemoveRepositoryOutcome =
     | { status: "removed" }
@@ -162,6 +163,7 @@ export function useRemoveRepository() {
             }
 
             removeRepo(repoPath);
+            removeRepoFromAllWorkspaces(repoPath);
 
             // The survivor runtime is disposed before the backend call, so
             // capture its router before teardown and navigate the live memory

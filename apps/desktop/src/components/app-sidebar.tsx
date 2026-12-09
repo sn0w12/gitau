@@ -50,16 +50,17 @@ import { addExistingRepositoryFromDisk } from "@/lib/repositories/add-repository
 import { isRepoPathname } from "@/lib/routing/active-route";
 import { toastError } from "@/lib/toast-error";
 import { cn, getTextColor } from "@/lib/utils";
+import { fileNewRepository } from "@/lib/workspaces/filing";
+import { selectVisibleRepoView } from "@/lib/workspaces/selectors";
 import { appStore, selectActiveTab } from "@/stores/app-store";
 import { connectionKey, setActiveConnection } from "@/stores/connection-store";
 import {
     moveRepo,
     reorderPinnedRepos,
     repositoryStore,
-    selectPinnedRepoEntries,
-    selectUnpinnedRepoEntries,
 } from "@/stores/repository-store";
 import { setSetting } from "@/stores/settings-store";
+import { moveWorkspaceMember, workspaceStore } from "@/stores/workspace-store";
 
 import { RestrictToList } from "./dnd/restrict-to-list";
 import { RepoLabel } from "./repo/repo-label";
@@ -99,6 +100,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from "./ui/tooltip";
+import { WorkspaceMenuSub } from "./workspaces/workspace-menu-sub";
 
 const handle = TooltipCreateHandle<ComponentType>();
 const ACTIVE_NAV_ITEM_CLASS = "bg-foreground/10 hover:bg-foreground/10";
@@ -455,11 +457,12 @@ const RepoButton = memo(function RepoButton({
 
 function RegisteredRepoButtons() {
     const pinnedRepos = useSettingValue("pinnedRepos");
-    const pinned = useSelector(repositoryStore, (state) =>
-        selectPinnedRepoEntries(state, pinnedRepos)
-    );
-    const unpinned = useSelector(repositoryStore, (state) =>
-        selectUnpinnedRepoEntries(state, pinnedRepos)
+    const repositoryState = useSelector(repositoryStore, (state) => state);
+    const workspaceState = useSelector(workspaceStore, (state) => state);
+    const { pinned, unpinned } = useMemo(
+        () =>
+            selectVisibleRepoView(repositoryState, workspaceState, pinnedRepos),
+        [repositoryState, workspaceState, pinnedRepos]
     );
     const activeRepoPath = useSelector(
         appStore,
@@ -533,11 +536,20 @@ function RegisteredRepoButtons() {
                             isSortable(source) &&
                             source.initialIndex !== source.index
                         ) {
-                            moveRepo(
-                                String(source.id),
-                                source.index,
-                                pinnedRepos
-                            );
+                            if (workspaceState.activeWorkspaceId) {
+                                moveWorkspaceMember(
+                                    workspaceState.activeWorkspaceId,
+                                    String(source.id),
+                                    source.index,
+                                    pinnedRepos
+                                );
+                            } else {
+                                moveRepo(
+                                    String(source.id),
+                                    source.index,
+                                    pinnedRepos
+                                );
+                            }
                         }
                     }}
                 >
@@ -634,6 +646,7 @@ function NewRepoButton() {
                 onClose={() => setDialog(null)}
                 onCreated={(repoPath) => {
                     setDialog(null);
+                    fileNewRepository(repoPath);
                     void openRepo(repoPath);
                 }}
             />
@@ -642,6 +655,7 @@ function NewRepoButton() {
                 onClose={() => setDialog(null)}
                 onCloned={(repoPath) => {
                     setDialog(null);
+                    fileNewRepository(repoPath);
                     void openRepo(repoPath);
                 }}
             />
@@ -734,6 +748,10 @@ function AccountButton() {
                 </MenuTrigger>
                 <MenuPopup side="right" align="end">
                     <ConnectionMenuGroup />
+                    <MenuGroup>
+                        <WorkspaceMenuSub />
+                    </MenuGroup>
+                    <MenuSeparator />
                     <MenuGroup>
                         <MenuItem
                             onClick={() =>

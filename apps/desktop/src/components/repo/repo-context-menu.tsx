@@ -1,6 +1,8 @@
+import { useSelector } from "@tanstack/react-store";
 import {
     CornerUpRight,
     FolderOpen,
+    Layers,
     Pin,
     PinOff,
     SquareArrowOutUpRight,
@@ -19,14 +21,26 @@ import { useRevealInFileManager } from "@/hooks/repositories/use-reveal-in-file-
 import { useSettingValue } from "@/hooks/settings/use-setting";
 import { useOpenInNewTab } from "@/hooks/tabs/use-open-in-new-tab";
 import { toastError } from "@/lib/toast-error";
+import { selectRepoWorkspaceIds } from "@/lib/workspaces/selectors";
+import { toastMembershipRemoved } from "@/lib/workspaces/toast";
+import type { Workspace } from "@/lib/workspaces/types";
 import { setSetting } from "@/stores/settings-store";
+import {
+    addRepoToWorkspace,
+    removeRepoFromWorkspace,
+    workspaceStore,
+} from "@/stores/workspace-store";
 
 import {
     ContextMenu,
+    ContextMenuCheckboxItem,
     ContextMenuItem,
     ContextMenuPopup,
     ContextMenuSeparator,
     ContextMenuShortcut,
+    ContextMenuSub,
+    ContextMenuSubPopup,
+    ContextMenuSubTrigger,
     ContextMenuTrigger,
 } from "../ui/context-menu";
 
@@ -53,10 +67,24 @@ export function RepoContextMenu({
     const openInTerminal = useOpenInTerminal();
     const revealInFileManager = useRevealInFileManager();
     const pinnedRepos = useSettingValue("pinnedRepos") ?? [];
+    const workspaceState = useSelector(workspaceStore, (state) => state);
+    const workspaces = workspaceState.workspaces;
+    const memberIds = selectRepoWorkspaceIds(workspaceState, repoPath);
 
     const isPinned = pinnedRepos.some(
         (path) => path.toLowerCase() === repoPath.toLowerCase()
     );
+
+    const toggleWorkspace = (workspace: Workspace, checked: boolean) => {
+        if (checked) {
+            addRepoToWorkspace(workspace.id, repoPath);
+            return;
+        }
+        const removal = removeRepoFromWorkspace(workspace.id, repoPath);
+        if (removal) {
+            toastMembershipRemoved(workspace, repoPath, removal.index);
+        }
+    };
 
     const togglePin = () => {
         const canonical = pinnedRepos.find(
@@ -126,6 +154,30 @@ export function RepoContextMenu({
                     Reveal in file manager
                 </ContextMenuItem>
                 <ContextMenuSeparator />
+                {workspaces.length > 0 ? (
+                    <ContextMenuSub>
+                        <ContextMenuSubTrigger>
+                            <Layers />
+                            Workspaces
+                        </ContextMenuSubTrigger>
+                        <ContextMenuSubPopup>
+                            {workspaces.map((workspace) => (
+                                <ContextMenuCheckboxItem
+                                    key={workspace.id}
+                                    checked={memberIds.has(workspace.id)}
+                                    onCheckedChange={(checked) =>
+                                        toggleWorkspace(
+                                            workspace,
+                                            checked === true
+                                        )
+                                    }
+                                >
+                                    {workspace.name}
+                                </ContextMenuCheckboxItem>
+                            ))}
+                        </ContextMenuSubPopup>
+                    </ContextMenuSub>
+                ) : null}
                 <ContextMenuItem
                     onClick={togglePin}
                     data-testid="repo-menu-pin"

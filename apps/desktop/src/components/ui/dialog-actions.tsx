@@ -36,6 +36,7 @@ export function DialogActions({
     cancelLabel = "Cancel",
     cancelDisabled,
     onCancel,
+    showCancel = true,
     submitLabel,
     submitVariant = "info",
     submitDisabled,
@@ -45,6 +46,7 @@ export function DialogActions({
     cancelLabel?: ReactNode;
     cancelDisabled?: boolean;
     onCancel?: () => void;
+    showCancel?: boolean;
     submitLabel?: ReactNode;
     submitVariant?: "info" | "destructive";
     submitDisabled?: boolean;
@@ -53,26 +55,29 @@ export function DialogActions({
 }): React.ReactElement {
     const footer = (
         <DialogFooter>
-            {onCancel ? (
-                <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={onCancel}
-                    disabled={cancelDisabled}
-                >
-                    {cancelLabel} <KeyboardShortcut shortcut="Escape" />
-                </Button>
-            ) : (
-                <DialogClose render={<Button variant="secondary" />}>
-                    {cancelLabel} <KeyboardShortcut shortcut="Escape" />
-                </DialogClose>
-            )}
+            {showCancel ? (
+                onCancel ? (
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={onCancel}
+                        disabled={cancelDisabled}
+                    >
+                        {cancelLabel} <KeyboardShortcut shortcut="Escape" />
+                    </Button>
+                ) : (
+                    <DialogClose render={<Button variant="secondary" />}>
+                        {cancelLabel} <KeyboardShortcut shortcut="Escape" />
+                    </DialogClose>
+                )
+            ) : null}
             {submitLabel ? (
                 <Button
                     type="submit"
                     variant={submitVariant}
                     disabled={submitDisabled}
                     loading={submitLoading}
+                    className="ms-auto"
                 >
                     {submitLabel}{" "}
                     <KeyboardShortcut

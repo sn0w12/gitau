@@ -13,6 +13,7 @@ export interface SettingsValues {
     lastRepositoryDirectory: string;
     repoSidebarWidth: number;
     onboardingComplete: boolean;
+    newRepoDestination: string;
     theme: "system" | "light" | "dark";
     fontSans: string;
     fontMono: string;

@@ -1,5 +1,7 @@
 /** Frontend-owned shapes that do not cross IPC as typed Rust values. */
 
+import type { Workspace } from "@/lib/workspaces/types";
+
 /** One resolved highlighting style covering both app themes. */
 export interface SyntaxStyle {
     light: string;
@@ -35,6 +37,10 @@ export interface SessionDocument {
      * repos survive restarts even with no tab referencing them.
      */
     repositories?: { path: string; addedAt: number }[];
+    /** Workspace membership and order; restored before the first render. */
+    workspaces?: Workspace[];
+    /** Active workspace filter; null or absent means All. */
+    activeWorkspaceId?: string | null;
     /** Fixture session used for screenshots; suppresses the update notice. */
     screenshot?: boolean;
 }

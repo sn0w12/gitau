@@ -21,6 +21,7 @@ import { scheduleStartupWarmups } from "@/lib/bootstrap/startup-warmups";
 import type { SettingKey } from "@/lib/settings/settings.generated";
 import { startClientTelemetry } from "@/lib/telemetry/client-telemetry";
 import { startWindowControlsOverlay } from "@/lib/window-controls-overlay";
+import { normalizeNewRepoDestination } from "@/lib/workspaces/filing";
 
 import "./styles.css";
 import { startFontEngine } from "@/stores/font-store";
@@ -122,6 +123,7 @@ async function bootstrap(): Promise<void> {
         return;
     }
 
+    normalizeNewRepoDestination();
     startThemeEngine();
     startFontEngine();
     startWindowControlsOverlay();

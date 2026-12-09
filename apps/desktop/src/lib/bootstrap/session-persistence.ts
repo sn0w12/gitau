@@ -11,6 +11,7 @@ import {
     repositoryStore,
     setEntryError,
 } from "@/stores/repository-store";
+import { hydrateWorkspaces, workspaceStore } from "@/stores/workspace-store";
 
 const PERSIST_DEBOUNCE_MS = 250;
 
@@ -139,6 +140,7 @@ export function hydrateSession(
 ): void {
     hydrateFetchTimestamps(session.lastFetched);
     screenshotSession = session.screenshot === true;
+    hydrateWorkspaces(session);
     if (!Array.isArray(session.tabs)) return;
 
     // Restored hrefs may embed a previous process-local repo id; rewrite
@@ -182,6 +184,7 @@ export function hydrateSession(
 /** Snapshot of the current app state as a persistable document. */
 export function currentSessionDocument(): SessionDocument {
     const { tabs, activeTabId } = appStore.state;
+    const { workspaces, activeWorkspaceId } = workspaceStore.state;
     return {
         version: 1,
         ...(screenshotSession ? { screenshot: true } : {}),
@@ -199,6 +202,8 @@ export function currentSessionDocument(): SessionDocument {
         repositories: [...repositoryStore.state.entries.values()].map(
             (entry) => ({ path: entry.path, addedAt: entry.addedAt })
         ),
+        workspaces,
+        activeWorkspaceId,
     };
 }
 
@@ -223,6 +228,7 @@ export function initSessionPersistence(
     const subscriptions = [
         appStore.subscribe(schedule),
         repositoryStore.subscribe(schedule),
+        workspaceStore.subscribe(schedule),
     ];
 
     return () => {

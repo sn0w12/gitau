@@ -82,11 +82,17 @@ fn ts_value_type(setting_type: &SettingType) -> String {
         | SettingType::MultilineString
         | SettingType::Font => "string".to_owned(),
         SettingType::StringList => "string[]".to_owned(),
-        SettingType::Select { options } => options
-            .iter()
-            .map(|option| format!("\"{}\"", escape_ts(&option.value)))
-            .collect::<Vec<_>>()
-            .join(" | "),
+        SettingType::Select { options, source } => {
+            if source.is_some() {
+                "string".to_owned()
+            } else {
+                options
+                    .iter()
+                    .map(|option| format!("\"{}\"", escape_ts(&option.value)))
+                    .collect::<Vec<_>>()
+                    .join(" | ")
+            }
+        }
     }
 }
 
@@ -212,6 +218,34 @@ mod tests {
             .validate(SettingValue::Str("*.log\n!important.log\n".to_owned()))
             .is_ok());
         assert!(global.validate(SettingValue::Bool(true)).is_err());
+    }
+
+    #[test]
+    fn sourced_select_accepts_runtime_values() {
+        let builtin = schema::builtin();
+        let destination = builtin.find("newRepoDestination").unwrap();
+
+        assert!(matches!(
+            destination.setting_type,
+            SettingType::Select {
+                source: Some("workspaces"),
+                ..
+            }
+        ));
+        assert!(destination
+            .validate(SettingValue::Str("current".to_owned()))
+            .is_ok());
+        assert!(destination
+            .validate(SettingValue::Str(
+                "0f2f1c9e-1a3b-4c5d-8e9f-0a1b2c3d4e5f".to_owned()
+            ))
+            .is_ok());
+        assert!(destination
+            .validate(SettingValue::Str("  ".to_owned()))
+            .is_err());
+        assert!(destination.validate(SettingValue::Bool(true)).is_err());
+
+        assert!(typescript_contract().contains("newRepoDestination: string;"));
     }
 
     #[test]

@@ -5,6 +5,7 @@ import { Fragment, useMemo, useState } from "react";
 
 import { StashChangesDialog } from "@/components/repo/changes/stash-changes-dialog";
 import { useAppCommands } from "@/contexts/app-command-context";
+import { useWorkspacesDialog } from "@/contexts/workspaces-dialog-context";
 import { useChangeActions } from "@/hooks/repositories/use-change-actions";
 import { useOpenRepository } from "@/hooks/repositories/use-open-repository";
 import {
@@ -13,13 +14,16 @@ import {
 } from "@/hooks/repositories/use-repo-identity";
 import { useSyncActions } from "@/hooks/repositories/use-sync-actions";
 import { useUndoLastCommit } from "@/hooks/repositories/use-undo-last-commit";
+import { useSettingValue } from "@/hooks/settings/use-setting";
 import { useSettingHotkey } from "@/hooks/settings/use-setting-hotkey";
 import { useActiveTabRouter } from "@/hooks/tabs/use-active-tab-router";
 import { useStashPopMutation } from "@/lib/backend/mutations/repository-mutations";
 import { toastError } from "@/lib/toast-error";
 import { cn } from "@/lib/utils";
+import { selectVisibleRepoView } from "@/lib/workspaces/selectors";
 import { activateTab, appStore, selectTabs } from "@/stores/app-store";
 import { repositoryStore } from "@/stores/repository-store";
+import { setActiveWorkspace, workspaceStore } from "@/stores/workspace-store";
 
 import {
     Command,
@@ -70,9 +74,12 @@ function repoIdFromPath(pathname: string): number | undefined {
 export function AppCommand() {
     const [open, setOpen] = useState(false);
     const tabs = useSelector(appStore, selectTabs);
-    const repos = useSelector(repositoryStore, (state) => [
+    const allRepos = useSelector(repositoryStore, (state) => [
         ...state.entries.values(),
     ]);
+    const repositoryState = useSelector(repositoryStore, (state) => state);
+    const workspaceState = useSelector(workspaceStore, (state) => state);
+    const pinnedRepos = useSettingValue("pinnedRepos");
 
     const router = useActiveTabRouter();
     const pathname = router?.state.location.pathname ?? "/";
@@ -80,10 +87,20 @@ export function AppCommand() {
 
     const openRepo = useOpenRepository();
     const { invoke } = useAppCommands();
+    const { openManageWorkspaces } = useWorkspacesDialog();
+
+    const visibleRepos = useMemo(() => {
+        const view = selectVisibleRepoView(
+            repositoryState,
+            workspaceState,
+            pinnedRepos
+        );
+        return [...view.pinned, ...view.unpinned];
+    }, [repositoryState, workspaceState, pinnedRepos]);
 
     const ownerInputs = useMemo(
-        () => repos.map((repo) => ({ path: repo.path })),
-        [repos]
+        () => visibleRepos.map((repo) => ({ path: repo.path })),
+        [visibleRepos]
     );
     const owners = useRepoIdentities(ownerInputs, open);
 
@@ -91,7 +108,7 @@ export function AppCommand() {
     const repoEntry =
         paletteRepoId === undefined
             ? undefined
-            : repos.find((repo) => repo.repoId === paletteRepoId);
+            : allRepos.find((repo) => repo.repoId === paletteRepoId);
     const changes = useChangeActions(paletteRepoId);
     const sync = useSyncActions(paletteRepoId ?? 0, repoEntry?.path ?? "");
     const undo = useUndoLastCommit(paletteRepoId);
@@ -123,7 +140,7 @@ export function AppCommand() {
         {
             value: "separator",
         },
-        ...repos.map((repo) => {
+        ...visibleRepos.map((repo) => {
             const owner = owners.get(repo.path);
             const prefix = owner ? `${owner}/` : "";
             return {
@@ -132,6 +149,26 @@ export function AppCommand() {
                 action: () => openRepo(repo.path),
             };
         }),
+    ];
+    const workspaces: Item[] = [
+        {
+            value: "workspace-all",
+            label: "Switch to All repos",
+            action: () => setActiveWorkspace(null),
+        },
+        ...workspaceState.workspaces.map((workspace) => ({
+            value: `workspace-${workspace.id}`,
+            label: `Switch to ${workspace.name}`,
+            action: () => setActiveWorkspace(workspace.id),
+        })),
+        {
+            value: "separator",
+        },
+        {
+            value: "manage-workspaces",
+            label: "Manage Workspaces",
+            action: openManageWorkspaces,
+        },
     ];
     const navigate: Item[] = [
         {
@@ -206,6 +243,7 @@ export function AppCommand() {
 
     const groupedItems: Group[] = [
         { items: repo, value: "Repo" },
+        { items: workspaces, value: "Workspaces" },
         { items: navigate, value: "Navigate" },
         { items: git, value: "Git", visibleRoutes: ["/repo"] },
     ];

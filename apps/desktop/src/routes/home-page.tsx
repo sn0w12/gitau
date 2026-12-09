@@ -3,7 +3,7 @@ import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import { useSelector } from "@tanstack/react-store";
 import { GitFork, Star } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { RepoContextMenu } from "@/components/repo/repo-context-menu";
 import { RepoLabel } from "@/components/repo/repo-label";
@@ -25,15 +25,15 @@ import {
 } from "@/hooks/use-warm-after-paint";
 import type { LanguageShare } from "@/lib/backend/protocol";
 import { EASE_SNAPPY } from "@/lib/motion";
+import { selectVisibleRepoView } from "@/lib/workspaces/selectors";
 import type { RepositoryEntry } from "@/stores/repository-store";
 import {
     moveRepo,
     reorderPinnedRepos,
     repositoryStore,
-    selectPinnedRepoEntries,
-    selectUnpinnedRepoEntries,
 } from "@/stores/repository-store";
 import { setSetting } from "@/stores/settings-store";
+import { moveWorkspaceMember, workspaceStore } from "@/stores/workspace-store";
 
 const REPO_TRANSITION = { duration: 0.2, ease: EASE_SNAPPY } as const;
 
@@ -63,11 +63,12 @@ function useProgressiveLimit(total: number): number {
 
 export function HomePage() {
     const pinnedRepos = useSettingValue("pinnedRepos");
-    const pinned = useSelector(repositoryStore, (state) =>
-        selectPinnedRepoEntries(state, pinnedRepos)
-    );
-    const unpinned = useSelector(repositoryStore, (state) =>
-        selectUnpinnedRepoEntries(state, pinnedRepos)
+    const repositoryState = useSelector(repositoryStore, (state) => state);
+    const workspaceState = useSelector(workspaceStore, (state) => state);
+    const { pinned, unpinned } = useMemo(
+        () =>
+            selectVisibleRepoView(repositoryState, workspaceState, pinnedRepos),
+        [repositoryState, workspaceState, pinnedRepos]
     );
     const limit = useProgressiveLimit(pinned.length + unpinned.length);
     const warm = useWarmAfterPaint();
@@ -120,11 +121,20 @@ export function HomePage() {
                                         isSortable(source) &&
                                         source.initialIndex !== source.index
                                     ) {
-                                        moveRepo(
-                                            String(source.id),
-                                            source.index,
-                                            pinnedRepos
-                                        );
+                                        if (workspaceState.activeWorkspaceId) {
+                                            moveWorkspaceMember(
+                                                workspaceState.activeWorkspaceId,
+                                                String(source.id),
+                                                source.index,
+                                                pinnedRepos
+                                            );
+                                        } else {
+                                            moveRepo(
+                                                String(source.id),
+                                                source.index,
+                                                pinnedRepos
+                                            );
+                                        }
                                     }
                                 }}
                             >

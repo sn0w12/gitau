@@ -1,6 +1,8 @@
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 
 import type { GitBackendError } from "@/lib/backend/transport/invoke";
+import { fileNewRepository } from "@/lib/workspaces/filing";
+import { getEntryByPath } from "@/stores/repository-store";
 
 import { openRepositoryByPath } from "./open-repository";
 
@@ -25,10 +27,12 @@ export async function addExistingRepositoryFromDisk(): Promise<AddRepositoryOutc
         return { status: "cancelled" };
     }
 
+    const alreadyKnown = getEntryByPath(selection) !== undefined;
     const opened = await openRepositoryByPath(selection);
     if (opened.status === "failed") {
         return { status: "failed", error: opened.error };
     }
+    if (!alreadyKnown) fileNewRepository(selection);
 
     return {
         status: "added",

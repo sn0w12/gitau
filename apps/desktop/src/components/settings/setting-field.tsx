@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useSelector } from "@tanstack/react-store";
+import { useMemo, useState } from "react";
 
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -19,10 +20,12 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSetting } from "@/hooks/settings/use-setting";
+import type { SelectOption } from "@/lib/backend/protocol";
 import { FONT_SETTINGS } from "@/lib/fonts";
 import type { VisibleSettingDefinition } from "@/lib/settings/schema";
 import type { SettingKey } from "@/lib/settings/settings.generated";
 import { cn } from "@/lib/utils";
+import { workspaceStore } from "@/stores/workspace-store";
 
 import { FontControl } from "./font-control";
 import { ShortcutControl } from "./shortcut-control";
@@ -88,24 +91,11 @@ function SettingControl({
 
         case "select":
             return (
-                <Select
+                <SelectControl
+                    definition={definition}
                     value={String(value)}
-                    onValueChange={(next) => {
-                        if (typeof next === "string") onChange(next);
-                    }}
-                    items={definition.options}
-                >
-                    <SelectTrigger className={FIELD_WIDTH}>
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectPopup>
-                        {definition.options.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                            </SelectItem>
-                        ))}
-                    </SelectPopup>
-                </Select>
+                    onChange={onChange}
+                />
             );
 
         case "number": {
@@ -168,6 +158,58 @@ function SettingControl({
             );
         }
     }
+}
+
+type SelectDefinition = Extract<VisibleSettingDefinition, { kind: "select" }>;
+
+function SelectControl({
+    definition,
+    value,
+    onChange,
+}: {
+    definition: SelectDefinition;
+    value: string;
+    onChange: (value: string) => void;
+}) {
+    const workspaces = useSelector(workspaceStore, (state) => state.workspaces);
+    const items = useMemo(() => {
+        if (definition.source !== "workspaces") return definition.options;
+        const seen = new Set(definition.options.map((option) => option.value));
+        return [
+            ...definition.options,
+            ...workspaces
+                .filter((workspace) => !seen.has(workspace.id))
+                .map((workspace) => ({
+                    value: workspace.id,
+                    label: workspace.name,
+                })),
+        ];
+    }, [definition.options, definition.source, workspaces]);
+    const resolved: SelectOption[] =
+        value && !items.some((option) => option.value === value)
+            ? [...items, { value, label: "Missing workspace" }]
+            : items;
+
+    return (
+        <Select
+            value={value}
+            onValueChange={(next) => {
+                if (typeof next === "string") onChange(next);
+            }}
+            items={resolved}
+        >
+            <SelectTrigger className={FIELD_WIDTH}>
+                <SelectValue />
+            </SelectTrigger>
+            <SelectPopup>
+                {resolved.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                    </SelectItem>
+                ))}
+            </SelectPopup>
+        </Select>
+    );
 }
 
 /**

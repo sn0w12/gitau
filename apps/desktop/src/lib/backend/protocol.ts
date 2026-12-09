@@ -1650,6 +1650,12 @@ export type SettingType =
     { kind: "boolean" }
     | { kind: "select";
 options: SelectOption[];
+/**
+* Optional frontend provider id whose runtime options are merged
+* with the static ones. The backend cannot validate those values,
+* so a non-empty string is accepted when a source is present.
+*/
+source?: string;
     }
     | { kind: "number";
 min: number | null;

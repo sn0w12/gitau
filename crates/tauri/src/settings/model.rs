@@ -39,6 +39,11 @@ pub enum SettingType {
     Boolean,
     Select {
         options: Vec<SelectOption>,
+        /// Optional frontend provider id whose runtime options are merged
+        /// with the static ones. The backend cannot validate those values,
+        /// so a non-empty string is accepted when a source is present.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source: Option<&'static str>,
     },
     Number {
         min: Option<f64>,
@@ -154,7 +159,7 @@ impl SettingDefinition {
             }
             SettingType::Font => SettingValue::Str(String::new()),
             SettingType::StringList => SettingValue::StringList(Vec::new()),
-            SettingType::Select { options } => SettingValue::Str(
+            SettingType::Select { options, .. } => SettingValue::Str(
                 options
                     .first()
                     .map_or_else(String::new, |o| o.value.clone()),
@@ -193,15 +198,17 @@ impl SettingDefinition {
                 SettingValue::Bool(_) => Ok(value),
                 other => Err(format!("expected boolean, got {}", other.kind_name())),
             },
-            SettingType::Select { options } => {
+            SettingType::Select { options, source } => {
                 let raw = value
                     .as_str()
                     .ok_or_else(|| format!("expected string, got {}", value.kind_name()))?;
                 if options.iter().any(|option| option.value == raw) {
-                    Ok(SettingValue::Str(raw.to_owned()))
-                } else {
-                    Err(format!("`{raw}` is not a valid option"))
+                    return Ok(SettingValue::Str(raw.to_owned()));
                 }
+                if source.is_some() && !raw.trim().is_empty() {
+                    return Ok(SettingValue::Str(raw.to_owned()));
+                }
+                Err(format!("`{raw}` is not a valid option"))
             }
             SettingType::Number { min, max, .. } => {
                 let mut number = value
