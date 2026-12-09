@@ -105,7 +105,7 @@ export function DndSortable(props: DndSortableProps) {
         snapshot.source?.id === id &&
         snapshot.source.group === group;
     const state: SortableState = {
-        isDragging,
+        dragging: isDragging,
         disabled: disabled || context.disabled,
     };
 
@@ -128,7 +128,6 @@ export function DndSortable(props: DndSortableProps) {
                 "data-dnd-group": group,
                 "data-dnd-type": type,
                 onPointerDown: handlePointerDown,
-                onDragStart: (event: Event) => event.preventDefault(),
                 children:
                     typeof children === "function" ? children(state) : children,
             },

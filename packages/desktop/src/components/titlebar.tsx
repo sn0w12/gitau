@@ -1,9 +1,7 @@
 "use client";
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
-import type { Modifiers } from "@dnd-kit/abstract";
-import { DragDropProvider } from "@dnd-kit/react";
-import { isSortable, useSortable } from "@dnd-kit/react/sortable";
+import { Dnd } from "@gitau/dnd";
 import { useSelector } from "@tanstack/react-store";
 import {
     ArrowDownToLine,
@@ -14,7 +12,7 @@ import {
     X,
 } from "lucide-react";
 import type { ComponentType } from "react";
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useRef, useState } from "react";
 
 import { useAppServices } from "@/contexts/services-context";
 import { TabTitleContext } from "@/contexts/tab-title-context";
@@ -41,8 +39,6 @@ import {
 } from "@/stores/app-store";
 import type { TabRecord } from "@/stores/app-store";
 
-import { RestrictToList } from "./dnd/restrict-to-list";
-import { createTabCollisionDetector } from "./titlebar/tab-collision-detector";
 import { AnimatedSize } from "./ui/animated-size";
 import { Button } from "./ui/button";
 import {
@@ -87,8 +83,6 @@ export function Titlebar() {
         </div>
     );
 }
-
-const tabCollisionDetector = createTabCollisionDetector();
 
 const handle = TooltipCreateHandle<ComponentType>();
 const BackContent = () => {
@@ -187,23 +181,9 @@ export function TitlebarHistory() {
     );
 }
 
-// Built at drag time: reads live bounds so resize/scroll stay correct.
-// Resolves through the tabs-strip slot rather than a part ref so no
-// render-phase code touches React refs.
-function restrictToStripBounds() {
-    return RestrictToList.configure({
-        getBounds: () =>
-            document
-                .querySelector('[data-slot="tabs-strip"]')
-                ?.getBoundingClientRect() ?? null,
-    });
-}
-
 export function TitlebarTabList() {
     const tabs = useSelector(appStore, selectTabs);
     const activeTabId = useSelector(appStore, (state) => state.activeTabId);
-    const restrictToList = useMemo(() => restrictToStripBounds(), []);
-    const modifiers = useMemo(() => [restrictToList], [restrictToList]);
     const viewportRef = useRef<HTMLDivElement | null>(null);
     const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
     const [newTabHovered, setNewTabHovered] = useState(false);
@@ -232,17 +212,15 @@ export function TitlebarTabList() {
     };
 
     return (
-        <DragDropProvider
+        <Dnd.Root
+            axis="x"
+            bounds="group"
             onDragEnd={(event) => {
-                if (event.canceled) return;
-                const { source } = event.operation;
-                if (
-                    isSortable(source) &&
-                    source.initialIndex !== source.index
-                ) {
-                    moveTab(String(source.id), source.index);
-                }
+                if (event.canceled || event.target === null) return;
+                if (event.source.type !== "tab") return;
+                moveTab(String(event.source.id), event.target.index);
             }}
+            render={<div className="contents" />}
         >
             <TabsPrimitive.Root
                 className="flex min-w-0 flex-1 flex-col gap-2"
@@ -264,24 +242,53 @@ export function TitlebarTabList() {
                         scrollFade
                         overscrollContain
                     >
-                        <div
-                            data-slot="tabs-strip"
-                            className="flex w-max flex-nowrap items-center gap-1 pt-1 pr-4 pl-3"
-                        >
-                            {tabs.map((tab, index) => (
-                                <TitlebarTabContextMenu
-                                    key={tab.tabId}
-                                    tab={tab}
-                                    index={index}
-                                    modifiers={modifiers}
-                                    onHoverChange={
-                                        index === tabs.length - 1
-                                            ? handleLastHover
-                                            : undefined
-                                    }
+                        <Dnd.SortableGroup
+                            accept="tab"
+                            axis="x"
+                            id="tabs"
+                            render={
+                                <div
+                                    data-slot="tabs-strip"
+                                    className="flex w-max flex-nowrap items-center gap-1 pt-1 pr-4 pl-3"
                                 />
-                            ))}
-                        </div>
+                            }
+                        >
+                            {({ placeholderIndex, source }) => (
+                                <>
+                                    {tabs.map((tab, index) => (
+                                        <Fragment key={tab.tabId}>
+                                            {placeholderIndex === index ? (
+                                                <div
+                                                    className="shrink-0"
+                                                    style={{
+                                                        width:
+                                                            source?.rect
+                                                                .width ?? 0,
+                                                    }}
+                                                />
+                                            ) : null}
+                                            <TitlebarTabContextMenu
+                                                tab={tab}
+                                                index={index}
+                                                onHoverChange={
+                                                    index === tabs.length - 1
+                                                        ? handleLastHover
+                                                        : undefined
+                                                }
+                                            />
+                                        </Fragment>
+                                    ))}
+                                    {placeholderIndex === tabs.length ? (
+                                        <div
+                                            className="shrink-0"
+                                            style={{
+                                                width: source?.rect.width ?? 0,
+                                            }}
+                                        />
+                                    ) : null}
+                                </>
+                            )}
+                        </Dnd.SortableGroup>
                     </ScrollArea>
                     <div
                         className={cn(
@@ -292,7 +299,7 @@ export function TitlebarTabList() {
                     <TitlebarNewTab onHoverChange={setNewTabHovered} />
                 </TabsPrimitive.List>
             </TabsPrimitive.Root>
-        </DragDropProvider>
+        </Dnd.Root>
     );
 }
 
@@ -364,7 +371,7 @@ function TitlebarTab({ tab }: { tab: TabRecord }) {
                 "relative flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-t-md pl-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-[color] duration-150 data-disabled:pointer-events-none data-disabled:opacity-64 data-active:h-7 data-active:rounded-t-lg data-active:bg-background data-active:text-foreground data-active:hover:text-foreground/84",
                 "data-active:filter-[drop-shadow(0px_-1px_1px_oklab(from_rgb(0_0_0_/_0.1)_l_a_b_/_9%))]",
                 "dark:data-active:filter-[drop-shadow(0px_-1px_1px_oklab(from_rgb(255_255_255_/_0.1)_l_a_b_/_12%))]",
-                "not-data-active:mb-1 not-data-active:h-6 not-data-active:rounded-b-md not-data-active:transition-colors not-data-active:group-data-[dnd-dragging=true]:bg-accent not-data-active:group-data-[dnd-dragging=true]:text-foreground/64 hover:text-foreground/64 not-data-active:hover:bg-accent",
+                "not-data-active:mb-1 not-data-active:h-6 not-data-active:rounded-b-md not-data-active:transition-colors not-data-active:group-data-[dragging]:bg-accent not-data-active:group-data-[dragging]:text-foreground/64 hover:text-foreground/64 not-data-active:hover:bg-accent",
                 hasMoreTabs ? "pr-0.5" : "pr-2.5"
             )}
             data-slot="tabs-tab"
@@ -408,6 +415,7 @@ function TitlebarTab({ tab }: { tab: TabRecord }) {
                 variant="destructive-ghost"
                 size="icon-2xs"
                 className={cn(isActive && "mb-1", !hasMoreTabs && "hidden")}
+                data-dnd-no-drag
                 onClick={close}
                 onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ")
@@ -475,12 +483,10 @@ function TitlebarNewTab({
 const TitlebarTabContextMenu = memo(function TitlebarTabContextMenu({
     tab,
     index,
-    modifiers,
     onHoverChange,
 }: {
     tab: TabRecord;
     index: number;
-    modifiers: Modifiers;
     onHoverChange?: (hovered: boolean) => void;
 }) {
     const { backend } = useAppServices();
@@ -488,60 +494,59 @@ const TitlebarTabContextMenu = memo(function TitlebarTabContextMenu({
     const hasTabsToRight = useSelector(appStore, (state) => {
         return index !== -1 && index < state.tabs.length - 1;
     });
-    const { ref } = useSortable({
-        id: tab.tabId,
-        index,
-        modifiers,
-        // Midpoint crossing with a dead zone; the default detector swaps on
-        // any rectangle overlap, which misfires between tabs of unequal width.
-        collisionDetector: tabCollisionDetector,
-    });
 
     return (
-        <ContextMenu>
-            <ContextMenuTrigger
-                ref={ref}
-                className="group"
-                onMouseEnter={
-                    onHoverChange ? () => onHoverChange(true) : undefined
-                }
-                onMouseLeave={
-                    onHoverChange ? () => onHoverChange(false) : undefined
-                }
-            >
-                <TitlebarTab tab={tab} />
-            </ContextMenuTrigger>
-            <ContextMenuPopup>
-                <ContextMenuItem
-                    onClick={() => void closeTabFully(tab.tabId, backend)}
-                    disabled={!hasMoreTabs}
-                >
-                    <X aria-hidden="true" />
-                    Close
-                    <ContextMenuShortcut shortcut="closeTabShortcut" />
-                </ContextMenuItem>
-                <ContextMenuItem
-                    onClick={() => void closeOtherTabsFully(tab.tabId, backend)}
-                    disabled={!hasMoreTabs}
-                >
-                    <ContextMenuItemSpacer />
-                    Close Others
-                </ContextMenuItem>
-                <ContextMenuItem
-                    onClick={() =>
-                        void closeTabsToRightFully(tab.tabId, backend)
+        <Dnd.Sortable
+            className="group shrink-0"
+            id={tab.tabId}
+            index={index}
+            type="tab"
+        >
+            <ContextMenu>
+                <ContextMenuTrigger
+                    onMouseEnter={
+                        onHoverChange ? () => onHoverChange(true) : undefined
                     }
-                    disabled={!hasTabsToRight}
+                    onMouseLeave={
+                        onHoverChange ? () => onHoverChange(false) : undefined
+                    }
                 >
-                    <ContextMenuItemSpacer />
-                    Close to the Right
-                </ContextMenuItem>
-                <ContextMenuSeparator />
-                <ContextMenuItem onClick={() => duplicateTab(tab)}>
-                    <Copy aria-hidden="true" />
-                    Duplicate
-                </ContextMenuItem>
-            </ContextMenuPopup>
-        </ContextMenu>
+                    <TitlebarTab tab={tab} />
+                </ContextMenuTrigger>
+                <ContextMenuPopup>
+                    <ContextMenuItem
+                        onClick={() => void closeTabFully(tab.tabId, backend)}
+                        disabled={!hasMoreTabs}
+                    >
+                        <X aria-hidden="true" />
+                        Close
+                        <ContextMenuShortcut shortcut="closeTabShortcut" />
+                    </ContextMenuItem>
+                    <ContextMenuItem
+                        onClick={() =>
+                            void closeOtherTabsFully(tab.tabId, backend)
+                        }
+                        disabled={!hasMoreTabs}
+                    >
+                        <ContextMenuItemSpacer />
+                        Close Others
+                    </ContextMenuItem>
+                    <ContextMenuItem
+                        onClick={() =>
+                            void closeTabsToRightFully(tab.tabId, backend)
+                        }
+                        disabled={!hasTabsToRight}
+                    >
+                        <ContextMenuItemSpacer />
+                        Close to the Right
+                    </ContextMenuItem>
+                    <ContextMenuSeparator />
+                    <ContextMenuItem onClick={() => duplicateTab(tab)}>
+                        <Copy aria-hidden="true" />
+                        Duplicate
+                    </ContextMenuItem>
+                </ContextMenuPopup>
+            </ContextMenu>
+        </Dnd.Sortable>
     );
 });

@@ -217,12 +217,12 @@ export function ManageWorkspacesDialog({
                                 />
                             }
                         >
-                            {({ insertionIndex }) => (
+                            {({ placeholderIndex }) => (
                                 <>
                                     <UnfiledFrame entries={unfiled} />
                                     {workspaces.map((workspace, index) => (
                                         <Fragment key={workspace.id}>
-                                            {insertionIndex === index ? (
+                                            {placeholderIndex === index ? (
                                                 <div className="h-full w-72 shrink-0" />
                                             ) : null}
                                             <WorkspaceFrame
@@ -271,7 +271,7 @@ export function ManageWorkspacesDialog({
                                             />
                                         </Fragment>
                                     ))}
-                                    {insertionIndex === workspaces.length ? (
+                                    {placeholderIndex === workspaces.length ? (
                                         <div className="h-full w-72 shrink-0" />
                                     ) : null}
                                 </>

@@ -58,6 +58,12 @@ describe("DragStore", () => {
         expect(store.getSnapshot().modifiers.shift).toBe(true);
     });
 
+    it("can start with an initial target", () => {
+        const store = new DragStore();
+        store.start(source, NO_MODIFIERS, target);
+        expect(store.getSnapshot().target).toBe(target);
+    });
+
     it("marks a landing item until cleared", () => {
         const store = new DragStore();
         expect(store.isLanding("g", "a")).toBe(false);

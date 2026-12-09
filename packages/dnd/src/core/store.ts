@@ -49,11 +49,15 @@ export class DragStore {
 
     getSnapshot = (): DragSnapshot => this.snapshot;
 
-    start(source: DragSource, modifiers: DragModifiers): void {
+    start(
+        source: DragSource,
+        modifiers: DragModifiers,
+        target: DropTarget | null = null
+    ): void {
         this.snapshot = {
             status: "dragging",
             source,
-            target: null,
+            target,
             modifiers,
         };
         this.emit();

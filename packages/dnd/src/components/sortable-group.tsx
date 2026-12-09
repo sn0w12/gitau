@@ -59,6 +59,8 @@ export function DndSortableGroup(props: DndSortableGroupProps) {
         entries: new Map(),
     });
     const animationsRef = useRef<Animation[]>([]);
+    const draggingRef = useRef(false);
+    const graceRef = useRef(false);
 
     useIsoLayoutEffect(() => {
         const element = elementRef.current;
@@ -79,6 +81,11 @@ export function DndSortableGroup(props: DndSortableGroupProps) {
     useIsoLayoutEffect(() => {
         const element = elementRef.current;
         if (!element) return;
+        const wasDragging = draggingRef.current;
+        const interacting =
+            snapshot.status === "dragging" || wasDragging || graceRef.current;
+        graceRef.current = snapshot.status === "dragging" || wasDragging;
+        draggingRef.current = snapshot.status === "dragging";
 
         const entries = registry
             .getSortables(id)
@@ -142,7 +149,9 @@ export function DndSortableGroup(props: DndSortableGroupProps) {
             if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
                 continue;
             }
-            if (typeof entry.element.animate !== "function") continue;
+            if (!interacting || typeof entry.element.animate !== "function") {
+                continue;
+            }
             animationsRef.current.push(
                 entry.element.animate(
                     [

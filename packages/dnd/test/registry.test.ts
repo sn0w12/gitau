@@ -107,6 +107,40 @@ describe("DndRegistry", () => {
         ]);
     });
 
+    it("uses item bounds when a group has no box of its own", () => {
+        const registry = new DndRegistry();
+        registry.registerGroup({
+            id: "grid",
+            element: element(new DOMRect(0, 0, 0, 0)),
+            axis: "grid",
+            accept: "repo",
+            disabled: false,
+        });
+        for (const [id, index, rect] of [
+            ["a", 0, new DOMRect(0, 0, 100, 50)],
+            ["b", 1, new DOMRect(100, 0, 100, 50)],
+        ] as const) {
+            registry.registerSortable({
+                id,
+                key: sortableKey("grid", id),
+                group: "grid",
+                index,
+                type: "repo",
+                data: undefined,
+                element: element(rect),
+                disabled: false,
+                handle: null,
+                label: undefined,
+                axis: undefined,
+                bounds: undefined,
+            });
+        }
+
+        expect(registry.findGroupAtPoint(50, 25, source)?.id).toBe("grid");
+        expect(registry.findGroupAtPoint(150, 25, source)?.id).toBe("grid");
+        expect(registry.findGroupAtPoint(250, 25, source)).toBeNull();
+    });
+
     it("picks the smallest accepting group under the pointer", () => {
         const registry = new DndRegistry();
         registry.registerGroup({

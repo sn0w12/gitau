@@ -13,8 +13,8 @@ import {
     getOrCreateRuntime,
 } from "@/stores/tab-runtime";
 
-// The route tree imports the home page, which pulls in @dnd-kit; its dom
-// package instantiates a ResizeObserver-based ResizeNotifier at import time.
+// The route tree imports the home page, which pulls in components that expect
+// browser observers at import time.
 const globalsInstalled = vi.hoisted(() => {
     const globalScope = globalThis as Record<string, unknown>;
 

@@ -55,6 +55,28 @@ describe("insertionIndex", () => {
     });
 });
 
+describe("gridInsertionIndex", () => {
+    const grid = [
+        entry("a", new DOMRect(0, 0, 100, 50)),
+        entry("b", new DOMRect(100, 0, 100, 50)),
+        entry("c", new DOMRect(0, 50, 100, 50)),
+        entry("d", new DOMRect(100, 50, 100, 50)),
+    ];
+
+    it("picks the slot before or after the nearest card", () => {
+        expect(insertionIndex(grid, 50, 25, "grid", null)).toBe(0);
+        expect(insertionIndex(grid, 60, 25, "grid", null)).toBe(1);
+        expect(insertionIndex(grid, 50, 80, "grid", null)).toBe(2);
+        expect(insertionIndex(grid, 150, 80, "grid", null)).toBe(3);
+        expect(insertionIndex(grid, 160, 80, "grid", null)).toBe(4);
+    });
+
+    it("keeps the reduced list when the source is excluded", () => {
+        expect(insertionIndex(grid, 50, 80, "grid", "a")).toBe(1);
+        expect(insertionIndex(grid, 150, 80, "grid", "a")).toBe(2);
+    });
+});
+
 describe("visualInsertionIndex", () => {
     it("adds back the dragged item's slot in the source group", () => {
         expect(visualInsertionIndex(0, "g", 1, "g")).toBe(0);

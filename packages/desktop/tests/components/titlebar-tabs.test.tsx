@@ -21,8 +21,8 @@ import {
 import { seedSettingsForTests } from "@/stores/settings-store";
 import { resetRuntimesForTests } from "@/stores/tab-runtime";
 
-// ActiveTabHost imports the route tree, which pulls in @dnd-kit; its dom
-// package instantiates a ResizeObserver-based ResizeNotifier at import time.
+// ActiveTabHost imports the route tree, which pulls in components that expect
+// browser observers at import time.
 const globalsInstalled = vi.hoisted(() => {
     const globalScope = globalThis as Record<string, unknown>;
 

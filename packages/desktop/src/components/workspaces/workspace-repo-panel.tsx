@@ -30,6 +30,7 @@ export function WorkspaceRepoPanel({
                 <Button
                     aria-label={`Remove ${repoDisplayName(repoPath)} from this workspace`}
                     className="opacity-0 transition-opacity group-hover/frame:opacity-100 focus-visible:opacity-100"
+                    data-dnd-no-drag
                     onClick={() => onRemove(repoPath)}
                     size="icon-2xs"
                     variant="ghost"

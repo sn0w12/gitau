@@ -1,9 +1,8 @@
-import { DragDropProvider } from "@dnd-kit/react";
-import { isSortable, useSortable } from "@dnd-kit/react/sortable";
+import { Dnd } from "@gitau/dnd";
+import type { DragEndEvent } from "@gitau/dnd";
 import { useSelector } from "@tanstack/react-store";
 import { GitFork, Star } from "lucide-react";
-import { LayoutGroup, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 
 import { RepoContextMenu } from "@/components/repo/repo-context-menu";
 import { RepoLabel } from "@/components/repo/repo-label";
@@ -24,7 +23,6 @@ import {
     useWarmAfterPaint,
 } from "@/hooks/use-warm-after-paint";
 import type { LanguageShare } from "@/lib/backend/protocol";
-import { EASE_SNAPPY } from "@/lib/motion";
 import { selectVisibleRepoView } from "@/lib/workspaces/selectors";
 import type { RepositoryEntry } from "@/stores/repository-store";
 import {
@@ -35,7 +33,7 @@ import {
 import { setSetting } from "@/stores/settings-store";
 import { moveWorkspaceMember, workspaceStore } from "@/stores/workspace-store";
 
-const REPO_TRANSITION = { duration: 0.2, ease: EASE_SNAPPY } as const;
+const REPO_GAP_HEIGHT = 120;
 
 /**
  * Mounts the first screenful of cards so the first frame does not pay for the
@@ -75,6 +73,32 @@ export function HomePage() {
     const shownPinned = pinned.slice(0, limit);
     const shownUnpinned = unpinned.slice(0, Math.max(0, limit - pinned.length));
 
+    const handleDragEnd = (event: DragEndEvent) => {
+        if (event.canceled || event.target === null) return;
+        const repoPath = String(event.source.id);
+        if (event.source.type === "pinned") {
+            const next = reorderPinnedRepos(
+                pinnedRepos,
+                repositoryStore.state,
+                repoPath,
+                event.target.index
+            );
+            if (next) setSetting("pinnedRepos", next);
+            return;
+        }
+        if (event.source.type !== "unpinned") return;
+        if (workspaceState.activeWorkspaceId) {
+            moveWorkspaceMember(
+                workspaceState.activeWorkspaceId,
+                repoPath,
+                event.target.index,
+                pinnedRepos
+            );
+        } else {
+            moveRepo(repoPath, event.target.index, pinnedRepos);
+        }
+    };
+
     return (
         <ScrollArea className="size-full">
             <div className="flex size-full p-2">
@@ -82,91 +106,119 @@ export function HomePage() {
                     <h1 className="ui-selectable w-full pt-6 pb-2 text-center font-heading text-8xl font-semibold tracking-tight">
                         GITAU
                     </h1>
-                    <LayoutGroup id="home-repos">
-                        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                            <DragDropProvider
-                                onDragEnd={(event) => {
-                                    if (event.canceled) return;
-                                    const { source } = event.operation;
-                                    if (
-                                        isSortable(source) &&
-                                        source.initialIndex !== source.index
-                                    ) {
-                                        const next = reorderPinnedRepos(
-                                            pinnedRepos,
-                                            repositoryStore.state,
-                                            String(source.id),
-                                            source.index
-                                        );
-                                        if (next)
-                                            setSetting("pinnedRepos", next);
-                                    }
-                                }}
+                    <Dnd.Root
+                        autoScroll={false}
+                        onDragEnd={handleDragEnd}
+                        render={<div className="contents" />}
+                    >
+                        <div className="grid auto-rows-[9rem] grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            <Dnd.SortableGroup
+                                accept="pinned"
+                                axis="grid"
+                                className="contents"
+                                id="home-pinned"
                             >
-                                {shownPinned.map((entry, index) => (
-                                    <RepoCard
-                                        key={entry.path}
-                                        repo={entry}
-                                        index={index}
-                                        warm={warm}
-                                        eager={index < EAGER_REPO_COUNT}
-                                    />
-                                ))}
-                            </DragDropProvider>
-                            <DragDropProvider
-                                onDragEnd={(event) => {
-                                    if (event.canceled) return;
-                                    const { source } = event.operation;
-                                    if (
-                                        isSortable(source) &&
-                                        source.initialIndex !== source.index
-                                    ) {
-                                        if (workspaceState.activeWorkspaceId) {
-                                            moveWorkspaceMember(
-                                                workspaceState.activeWorkspaceId,
-                                                String(source.id),
-                                                source.index,
-                                                pinnedRepos
-                                            );
-                                        } else {
-                                            moveRepo(
-                                                String(source.id),
-                                                source.index,
-                                                pinnedRepos
-                                            );
-                                        }
-                                    }
-                                }}
+                                {({ placeholderIndex, source }) => (
+                                    <>
+                                        {shownPinned.map((entry, index) => (
+                                            <Fragment key={entry.path}>
+                                                {placeholderIndex === index ? (
+                                                    <HomeGap
+                                                        height={
+                                                            source?.rect
+                                                                .height ??
+                                                            REPO_GAP_HEIGHT
+                                                        }
+                                                    />
+                                                ) : null}
+                                                <RepoCard
+                                                    eager={
+                                                        index < EAGER_REPO_COUNT
+                                                    }
+                                                    index={index}
+                                                    repo={entry}
+                                                    type="pinned"
+                                                    warm={warm}
+                                                />
+                                            </Fragment>
+                                        ))}
+                                        {placeholderIndex ===
+                                        shownPinned.length ? (
+                                            <HomeGap
+                                                height={
+                                                    source?.rect.height ??
+                                                    REPO_GAP_HEIGHT
+                                                }
+                                            />
+                                        ) : null}
+                                    </>
+                                )}
+                            </Dnd.SortableGroup>
+                            <Dnd.SortableGroup
+                                accept="unpinned"
+                                axis="grid"
+                                className="contents"
+                                id="home-unpinned"
                             >
-                                {shownUnpinned.map((entry, index) => (
-                                    <RepoCard
-                                        key={entry.path}
-                                        repo={entry}
-                                        index={index}
-                                        warm={warm}
-                                        eager={
-                                            pinned.length + index <
-                                            EAGER_REPO_COUNT
-                                        }
-                                    />
-                                ))}
-                            </DragDropProvider>
+                                {({ placeholderIndex, source }) => (
+                                    <>
+                                        {shownUnpinned.map((entry, index) => (
+                                            <Fragment key={entry.path}>
+                                                {placeholderIndex === index ? (
+                                                    <HomeGap
+                                                        height={
+                                                            source?.rect
+                                                                .height ??
+                                                            REPO_GAP_HEIGHT
+                                                        }
+                                                    />
+                                                ) : null}
+                                                <RepoCard
+                                                    eager={
+                                                        pinned.length + index <
+                                                        EAGER_REPO_COUNT
+                                                    }
+                                                    index={index}
+                                                    repo={entry}
+                                                    type="unpinned"
+                                                    warm={warm}
+                                                />
+                                            </Fragment>
+                                        ))}
+                                        {placeholderIndex ===
+                                        shownUnpinned.length ? (
+                                            <HomeGap
+                                                height={
+                                                    source?.rect.height ??
+                                                    REPO_GAP_HEIGHT
+                                                }
+                                            />
+                                        ) : null}
+                                    </>
+                                )}
+                            </Dnd.SortableGroup>
                         </div>
-                    </LayoutGroup>
+                    </Dnd.Root>
                 </div>
             </div>
         </ScrollArea>
     );
 }
 
+function HomeGap({ height }: { height: number }) {
+    return <div aria-hidden style={{ height }} />;
+}
+
 function RepoCard({
     repo,
     index,
+    type,
     warm,
     eager,
 }: {
     repo: RepositoryEntry;
     index: number;
+    type: "pinned" | "unpinned";
     warm: boolean;
     eager: boolean;
 }) {
@@ -177,7 +229,6 @@ function RepoCard({
         enabled: active && avatar.remotesLoaded,
         remoteUrl: avatar.remoteUrl,
     });
-    const { ref } = useSortable({ id: repo.path, index });
     const info = infoQuery.data ?? {};
     const description = info?.description;
     const stars = info?.stars ?? undefined;
@@ -186,11 +237,11 @@ function RepoCard({
 
     return (
         <RepoContextMenu repoPath={repo.path} side="bottom">
-            <motion.div
-                ref={ref}
-                layoutId={`home:${repo.path}`}
+            <Dnd.Sortable
                 className="h-full"
-                transition={REPO_TRANSITION}
+                id={repo.path}
+                index={index}
+                type={type}
             >
                 <Frame
                     className="group grid h-full cursor-pointer grid-rows-[1fr_auto] text-sm"
@@ -242,7 +293,7 @@ function RepoCard({
                         </FrameFooter>
                     )}
                 </Frame>
-            </motion.div>
+            </Dnd.Sortable>
         </RepoContextMenu>
     );
 }

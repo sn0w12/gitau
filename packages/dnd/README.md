@@ -33,9 +33,11 @@ import { Dnd } from "@gitau/dnd";
   `onDragOver`, `onDragEnd`, `activationDistance`, `topLayer`, `autoScroll`,
   `axis`, `bounds`, and `disabled`.
 - `Dnd.SortableGroup` registers a drop container. Its `id` is the group a drop
-  reports. `accept` filters source `type` values. `axis` selects the axis used
-  to compute the insertion index. Children can be a render function receiving
-  `{ insertionIndex, index, isOver, isDragging, source, target }`.
+  reports. `accept` filters source `type` values. `axis` is `x`, `y`, or `grid`
+  and selects the insertion strategy. Children can be a render function
+  receiving `{ placeholderIndex, insertionIndex, index, isOver, isDragging,
+  source, target }`. `placeholderIndex` is the slot to render a gap in; it keeps
+  the source slot when the pointer leaves every group.
 - `Dnd.Sortable` registers the item. It exposes `id`, `index`, `group` (defaults
   to the nearest group), `type`, `data`, `label`, `disabled`, `handle`, `axis`,
   `bounds`, and a `render` prop. It renders a real DOM element, so style it
@@ -81,7 +83,7 @@ element in place.
 import { useDragState, useSortableGroup } from "@gitau/dnd";
 
 const { status, source, target, modifiers } = useDragState();
-const { insertionIndex } = useSortableGroup("inbox");
+const { placeholderIndex } = useSortableGroup("inbox");
 ```
 
 `source.rect` is the element's rect at the start of the drag. `modifiers` tracks
@@ -103,9 +105,10 @@ onDragEnd={({ source, target, modifiers }) => {
 - Auto-scroll walks the scrollable ancestors of the element under the pointer.
 - Registered sortables animate layout changes with FLIP, including when another
   item is lifted or a drop reflows a list.
+- A `grid` group picks the nearest card center and inserts before or after it.
 - Dropped items glide from the pointer to their final slot.
-- Interactive elements (`button`, `input`, `textarea`, `select`, `a[href]`,
-  `[contenteditable]`) and `[data-dnd-no-drag]` never start a drag.
+- Inputs, textareas, selects, contenteditable, and `[data-dnd-no-drag]` never
+  start a drag. Put `data-dnd-no-drag` on action buttons inside a draggable row.
 
 ## Development
 

@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 
 export type UniqueIdentifier = string | number;
 
-export type DragAxis = "x" | "y";
+export type DragAxis = "x" | "y" | "grid";
 
 export type DragAxisConstraint = "x" | "y" | "both";
 
@@ -75,13 +75,14 @@ export interface SortableGroupState {
     isOver: boolean;
     isDragging: boolean;
     insertionIndex: number | null;
+    placeholderIndex: number | null;
     index: number | null;
     target: DropTarget | null;
     source: DragSource | null;
 }
 
 export interface SortableState {
-    isDragging: boolean;
+    dragging: boolean;
     disabled: boolean;
 }
 

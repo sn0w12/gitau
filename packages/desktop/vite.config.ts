@@ -185,6 +185,9 @@ const config = defineConfig({
             },
         ],
     },
+    optimizeDeps: {
+        exclude: ["@gitau/dnd"],
+    },
     plugins: [
         tailwindcss(),
         babel({ presets: [reactCompilerPreset()] }),

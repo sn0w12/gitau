@@ -29,7 +29,7 @@ import { WorkspaceRepoPanel } from "./workspace-repo-panel";
 interface RepoListProps {
     frameId: string;
     entries: RepositoryEntry[];
-    insertionIndex?: number | null;
+    placeholderIndex?: number | null;
     onRemove?: (repoPath: string) => void;
     ghostIndex?: number;
     ghostPath?: string;
@@ -42,7 +42,7 @@ function Gap({ height }: { height: number }) {
 function RepoList({
     frameId,
     entries,
-    insertionIndex,
+    placeholderIndex,
     onRemove,
     ghostIndex,
     ghostPath,
@@ -64,7 +64,7 @@ function RepoList({
             <div className="flex flex-col gap-1 px-1 pb-1">
                 {entries.map((entry, index) => (
                     <Fragment key={entry.path}>
-                        {!copyFromHere && insertionIndex === index ? (
+                        {!copyFromHere && placeholderIndex === index ? (
                             <Gap height={gapHeight} />
                         ) : null}
                         {ghostIndex === index && ghostPath ? (
@@ -87,7 +87,7 @@ function RepoList({
                         </Dnd.Sortable>
                     </Fragment>
                 ))}
-                {!copyFromHere && insertionIndex === entries.length ? (
+                {!copyFromHere && placeholderIndex === entries.length ? (
                     <Gap height={gapHeight} />
                 ) : null}
             </div>
@@ -114,7 +114,7 @@ export function UnfiledFrame({ entries }: { entries: RepositoryEntry[] }) {
                 className="flex min-h-0 flex-1 flex-col"
                 id={UNFILED_FRAME_ID}
             >
-                {({ insertionIndex }) => (
+                {({ placeholderIndex }) => (
                     <>
                         <div className="flex items-center gap-1 px-2 py-1 select-none">
                             <span className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -129,7 +129,7 @@ export function UnfiledFrame({ entries }: { entries: RepositoryEntry[] }) {
                             frameId={UNFILED_FRAME_ID}
                             ghostIndex={ghostIndex}
                             ghostPath={ghostPath}
-                            insertionIndex={insertionIndex}
+                            placeholderIndex={placeholderIndex}
                         />
                     </>
                 )}
@@ -245,7 +245,7 @@ export function WorkspaceFrame({
                     className="flex min-h-0 flex-1 flex-col"
                     id={workspace.id}
                 >
-                    {({ insertionIndex }) => (
+                    {({ placeholderIndex }) => (
                         <>
                             <div className="flex items-center gap-1 px-2 py-1">
                                 <div
@@ -315,7 +315,7 @@ export function WorkspaceFrame({
                                 frameId={workspace.id}
                                 ghostIndex={ghostIndex}
                                 ghostPath={ghostPath}
-                                insertionIndex={insertionIndex}
+                                placeholderIndex={placeholderIndex}
                                 onRemove={onRemoveRepo}
                             />
                         </>

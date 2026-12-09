@@ -107,7 +107,7 @@ Default is no comment. The right number of comments for most code is zero, and "
 - An invariant: this list is sorted by start offset.
 - A guard tied to a measured value: hidden tabs report 0x0.
 - An external contract: output matches libgit2's xdiff; the serializer reads camelCase.
-- A library behavior invisible at the call site: `@dnd-kit` snapshot shapes drop prototype getters.
+- A library behavior invisible at the call site: the library copies values and drops accessors.
 
 The words why, workaround, quirk, and rationale are not loopholes. Delete every comment you can, then delete the rest unless its absence would cause a real bug or misread.
 
@@ -134,6 +134,7 @@ strict mode plus `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`;
 - Command names and wire args live only in the generated `packages/desktop/src/lib/backend/transport/commands.generated.ts`; `packages/desktop/src/lib/backend/protocol.ts` is generated too. Never hand-edit either. Every `#[tauri::command]` needs a wrapper in `client.ts`; `cargo test -p contract` fails when one is unreachable.
 - Queries via `queryOptions()` factories (`packages/desktop/src/lib/backend/queries/repository-queries.ts`) + structured keys (`query-keys.ts`); `useQuery` hooks guard with `hasValidRepoId(repoId)` before calling the backend.
 - Store ownership: durable tab data → `appStore`; repo set → `repositoryStore` (keyed by path); ephemeral per-tab UI → `tab-runtime.ts`; op tracking → `operationStore`. Setters return unchanged state when nothing changed.
+- Drag and drop uses `@gitau/dnd` (`Dnd.Root`, `Dnd.SortableGroup`, `Dnd.Sortable`). Groups use `axis` `x`, `y`, or `grid`. Add `data-dnd-no-drag` to action buttons inside a draggable row.
 - Errors surfaced via `toastError(title, error)` (`packages/desktop/src/lib/toast-error.ts`); destructive actions go through `useConfirm()`.
 - Form controls: label through `Field` + `FieldLabel` (never hand-wire `Label htmlFor` + `id`); a dialog that submits wraps `DialogPanel` + `DialogFooter` in `<Form className="contents">` with the confirm button `type="submit"`. Dialog options that apply on confirm are `Checkbox`; settings rows that apply immediately are `Switch`.
 - Never use html titles, never use custom font sizes.

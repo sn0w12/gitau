@@ -35,9 +35,24 @@ export function sortableKey(group: string, id: UniqueIdentifier): string {
     return `${group}\u0000${String(id)}`;
 }
 
-function area(element: HTMLElement): number {
-    const rect = element.getBoundingClientRect();
-    return rect.width * rect.height;
+const GROUP_HIT_SLOP = 10;
+
+function unionRect(elements: readonly HTMLElement[]): DOMRect | null {
+    let left = Number.POSITIVE_INFINITY;
+    let top = Number.POSITIVE_INFINITY;
+    let right = Number.NEGATIVE_INFINITY;
+    let bottom = Number.NEGATIVE_INFINITY;
+    let found = false;
+    for (const element of elements) {
+        const rect = element.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) continue;
+        found = true;
+        left = Math.min(left, rect.left);
+        top = Math.min(top, rect.top);
+        right = Math.max(right, rect.right);
+        bottom = Math.max(bottom, rect.bottom);
+    }
+    return found ? new DOMRect(left, top, right - left, bottom - top) : null;
 }
 
 export class DndRegistry {
@@ -87,26 +102,37 @@ export class DndRegistry {
             .sort((left, right) => left.index - right.index);
     }
 
+    getGroupBounds(group: GroupEntry): DOMRect {
+        const rect = group.element.getBoundingClientRect();
+        if (rect.width > 0 || rect.height > 0) return rect;
+        return (
+            unionRect(
+                this.getSortables(group.id).map((entry) => entry.element)
+            ) ?? rect
+        );
+    }
+
     findGroupAtPoint(
         x: number,
         y: number,
-        source: DragSource
+        source: DragSource,
+        bounds?: ReadonlyMap<string, DOMRect> | null
     ): GroupEntry | null {
         let match: GroupEntry | null = null;
         let matchArea = Number.POSITIVE_INFINITY;
         for (const group of this.groups.values()) {
             if (group.disabled) continue;
             if (!acceptsSource(group.accept, source)) continue;
-            const rect = group.element.getBoundingClientRect();
+            const rect = bounds?.get(group.id) ?? this.getGroupBounds(group);
             if (
-                x < rect.left ||
-                x > rect.right ||
-                y < rect.top ||
-                y > rect.bottom
+                x < rect.left - GROUP_HIT_SLOP ||
+                x > rect.right + GROUP_HIT_SLOP ||
+                y < rect.top - GROUP_HIT_SLOP ||
+                y > rect.bottom + GROUP_HIT_SLOP
             ) {
                 continue;
             }
-            const size = area(group.element);
+            const size = rect.width * rect.height;
             if (size < matchArea) {
                 match = group;
                 matchArea = size;

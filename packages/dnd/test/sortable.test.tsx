@@ -49,6 +49,88 @@ function Harness({
     );
 }
 
+function mockGridRects(container: HTMLElement) {
+    const rects: Record<string, DOMRect> = {
+        a: new DOMRect(0, 0, 100, 50),
+        b: new DOMRect(100, 0, 100, 50),
+        c: new DOMRect(0, 50, 100, 50),
+        d: new DOMRect(100, 50, 100, 50),
+    };
+    for (const element of container.querySelectorAll<HTMLElement>(
+        "[data-dnd-id]"
+    )) {
+        element.getBoundingClientRect = () =>
+            rects[element.dataset.dndId ?? ""] ?? new DOMRect();
+    }
+}
+
+function GridHarness({ onEnd }: { onEnd: (event: DragEndEvent) => void }) {
+    return (
+        <Dnd.Root autoScroll={false} onDragEnd={onEnd}>
+            <div className="grid">
+                <Dnd.SortableGroup
+                    accept="pinned"
+                    axis="grid"
+                    className="contents"
+                    id="pinned"
+                >
+                    <Dnd.Sortable id="a" index={0} type="pinned">
+                        A
+                    </Dnd.Sortable>
+                    <Dnd.Sortable id="b" index={1} type="pinned">
+                        B
+                    </Dnd.Sortable>
+                </Dnd.SortableGroup>
+                <Dnd.SortableGroup
+                    accept="unpinned"
+                    axis="grid"
+                    className="contents"
+                    id="unpinned"
+                >
+                    <Dnd.Sortable id="c" index={0} type="unpinned">
+                        C
+                    </Dnd.Sortable>
+                    <Dnd.Sortable id="d" index={1} type="unpinned">
+                        D
+                    </Dnd.Sortable>
+                </Dnd.SortableGroup>
+            </div>
+        </Dnd.Root>
+    );
+}
+
+describe("Dnd.Sortable grid groups", () => {
+    it("targets a display-contents group and reports the grid index", () => {
+        const onEnd = vi.fn<(event: DragEndEvent) => void>();
+        const { container } = render(<GridHarness onEnd={onEnd} />);
+        mockGridRects(container);
+        const a = container.querySelector<HTMLElement>('[data-dnd-id="a"]')!;
+
+        fireEvent.pointerDown(a, {
+            button: 0,
+            pointerId: 1,
+            clientX: 50,
+            clientY: 25,
+        });
+        fireEvent.pointerMove(a, {
+            pointerId: 1,
+            clientX: 160,
+            clientY: 25,
+        });
+        fireEvent.pointerUp(a, {
+            pointerId: 1,
+            clientX: 160,
+            clientY: 25,
+        });
+
+        expect(onEnd).toHaveBeenCalledTimes(1);
+        expect(onEnd.mock.calls[0]?.[0]?.target).toMatchObject({
+            group: "pinned",
+            index: 1,
+        });
+    });
+});
+
 describe("Dnd.Sortable", () => {
     it("lifts the real element and reports the reduced insertion index", () => {
         const onStart = vi.fn<(event: DragStartEvent) => void>();
@@ -149,14 +231,72 @@ describe("Dnd.Sortable", () => {
         expect(a.style.transform).toBe("translate(20px, 0px)");
     });
 
-    it("does not start from interactive elements", () => {
+    it("does not suppress a click when no drag starts", async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const { container } = render(<Harness />);
+        mockRects(container);
+        const a = container.querySelector<HTMLElement>('[data-dnd-id="a"]')!;
+
+        fireEvent.pointerDown(a, {
+            button: 0,
+            pointerId: 1,
+            clientX: 10,
+            clientY: 10,
+        });
+        fireEvent.pointerUp(a, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 10,
+        });
+
+        const click = new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+        });
+        a.dispatchEvent(click);
+        expect(click.defaultPrevented).toBe(false);
+    });
+
+    it("suppresses the click that follows a drag", () => {
+        const { container } = render(<Harness />);
+        mockRects(container);
+        const a = container.querySelector<HTMLElement>('[data-dnd-id="a"]')!;
+
+        fireEvent.pointerDown(a, {
+            button: 0,
+            pointerId: 1,
+            clientX: 10,
+            clientY: 10,
+        });
+        fireEvent.pointerMove(a, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 30,
+        });
+        fireEvent.pointerUp(a, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 30,
+        });
+
+        const click = new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+        });
+        a.dispatchEvent(click);
+        expect(click.defaultPrevented).toBe(true);
+    });
+
+    it("does not start from opted-out controls", () => {
         const onStart = vi.fn();
         const onEnd = vi.fn();
         const { container } = render(
             <Dnd.Root onDragEnd={onEnd} onDragStart={onStart}>
                 <Dnd.SortableGroup id="g">
                     <Dnd.Sortable id="a" index={0}>
-                        <button type="button">Remove</button>
+                        <button data-dnd-no-drag type="button">
+                            Remove
+                        </button>
                     </Dnd.Sortable>
                 </Dnd.SortableGroup>
             </Dnd.Root>

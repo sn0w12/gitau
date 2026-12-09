@@ -1,6 +1,4 @@
-import type { Modifiers } from "@dnd-kit/abstract";
-import { DragDropProvider } from "@dnd-kit/react";
-import { isSortable, useSortable } from "@dnd-kit/react/sortable";
+import { Dnd } from "@gitau/dnd";
 import { useSelector } from "@tanstack/react-store";
 import {
     CircleDot,
@@ -15,9 +13,16 @@ import {
     SquareArrowOutUpRight,
     User,
 } from "lucide-react";
-import { LayoutGroup, motion } from "motion/react";
+import { motion } from "motion/react";
 import type { ComponentType } from "react";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import {
+    Fragment,
+    memo,
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+} from "react";
 
 import { CloneRepoDialog } from "@/components/repo/dialogs/clone-dialog";
 import { NewRepoDialog } from "@/components/repo/dialogs/new-repo-dialog";
@@ -62,7 +67,6 @@ import {
 import { setSetting } from "@/stores/settings-store";
 import { moveWorkspaceMember, workspaceStore } from "@/stores/workspace-store";
 
-import { RestrictToList } from "./dnd/restrict-to-list";
 import { RepoLabel } from "./repo/repo-label";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { Badge } from "./ui/badge";
@@ -104,16 +108,6 @@ import { WorkspaceMenuSub } from "./workspaces/workspace-menu-sub";
 
 const handle = TooltipCreateHandle<ComponentType>();
 const ACTIVE_NAV_ITEM_CLASS = "bg-foreground/10 hover:bg-foreground/10";
-const REPO_TRANSITION = { duration: 0.2, ease: EASE_SNAPPY } as const;
-// Built at drag time: reads live bounds so resize/scroll stay correct.
-const restrictToRepoList = (slot: string) =>
-    RestrictToList.configure({
-        getBounds: () =>
-            document
-                .querySelector(`[data-slot="${slot}"]`)
-                ?.getBoundingClientRect() ?? null,
-        axis: "y",
-    });
 const inboxPayload = () => {
     return <span>Inbox</span>;
 };
@@ -340,7 +334,7 @@ const RepoButton = memo(function RepoButton({
     repoPath,
     repoId: _repoId,
     index,
-    modifiers,
+    type,
     isSelected,
     warm,
     eager,
@@ -348,7 +342,7 @@ const RepoButton = memo(function RepoButton({
     repoPath: string;
     repoId?: number;
     index: number;
-    modifiers: Modifiers;
+    type: "pinned" | "unpinned";
     isSelected: boolean;
     warm: boolean;
     eager: boolean;
@@ -369,7 +363,6 @@ const RepoButton = memo(function RepoButton({
               ? "text-light"
               : "text-dark";
     const link = useInternalLink();
-    const { ref } = useSortable({ id: repoPath, index, modifiers });
     const [hovered, setHovered] = useState(false);
     const repoNamePayload = () => {
         return (
@@ -384,11 +377,7 @@ const RepoButton = memo(function RepoButton({
     };
 
     return (
-        <motion.div
-            ref={ref}
-            layoutId={`sidebar:${repoPath}`}
-            transition={REPO_TRANSITION}
-        >
+        <Dnd.Sortable id={repoPath} index={index} type={type}>
             <SidebarMenuItem>
                 <span
                     aria-hidden="true"
@@ -451,9 +440,13 @@ const RepoButton = memo(function RepoButton({
                     />
                 </RepoContextMenu>
             </SidebarMenuItem>
-        </motion.div>
+        </Dnd.Sortable>
     );
 });
+
+function SidebarGap({ height }: { height: number }) {
+    return <div className="shrink-0" style={{ height }} />;
+}
 
 function RegisteredRepoButtons() {
     const pinnedRepos = useSettingValue("pinnedRepos");
@@ -473,108 +466,118 @@ function RegisteredRepoButtons() {
     const isSelected = (path: string) =>
         onRepoRoute && activeRepoPath?.toLowerCase() === path.toLowerCase();
     const warm = useWarmAfterPaint();
-    const restrictPinnedToList = useMemo(
-        () => restrictToRepoList("pinned-repo-list"),
-        []
-    );
-    const restrictToList = useMemo(() => restrictToRepoList("repo-list"), []);
-    const pinnedModifiers = useMemo(
-        () => [restrictPinnedToList],
-        [restrictPinnedToList]
-    );
-    const listModifiers = useMemo(() => [restrictToList], [restrictToList]);
 
     return (
-        <LayoutGroup id="sidebar-repos">
-            <div className="flex flex-col pl-1.5">
-                <DragDropProvider
-                    onDragEnd={(event) => {
-                        if (event.canceled) return;
-                        const { source } = event.operation;
-                        if (
-                            isSortable(source) &&
-                            source.initialIndex !== source.index
-                        ) {
-                            const next = reorderPinnedRepos(
-                                pinnedRepos,
-                                repositoryStore.state,
-                                String(source.id),
-                                source.index
-                            );
-                            if (next) setSetting("pinnedRepos", next);
-                        }
-                    }}
-                >
-                    <motion.div
-                        layout
-                        transition={REPO_TRANSITION}
+        <Dnd.Root
+            axis="y"
+            bounds="group"
+            onDragEnd={(event) => {
+                if (event.canceled || event.target === null) return;
+                const repoPath = String(event.source.id);
+                if (event.source.type === "pinned") {
+                    const next = reorderPinnedRepos(
+                        pinnedRepos,
+                        repositoryStore.state,
+                        repoPath,
+                        event.target.index
+                    );
+                    if (next) setSetting("pinnedRepos", next);
+                    return;
+                }
+                if (event.source.type !== "unpinned") return;
+                if (workspaceState.activeWorkspaceId) {
+                    moveWorkspaceMember(
+                        workspaceState.activeWorkspaceId,
+                        repoPath,
+                        event.target.index,
+                        pinnedRepos
+                    );
+                } else {
+                    moveRepo(repoPath, event.target.index, pinnedRepos);
+                }
+            }}
+            render={<div className="flex flex-col pl-1.5" />}
+        >
+            <Dnd.SortableGroup
+                accept="pinned"
+                axis="y"
+                id="sidebar-pinned"
+                render={
+                    <div
                         className="flex flex-col gap-1 empty:hidden"
                         data-slot="pinned-repo-list"
-                    >
+                    />
+                }
+            >
+                {({ placeholderIndex, source }) => (
+                    <>
                         {pinned.map((entry, index) => (
-                            <RepoButton
-                                key={entry.path}
-                                repoId={entry.repoId}
-                                repoPath={entry.path}
-                                index={index}
-                                modifiers={pinnedModifiers}
-                                isSelected={isSelected(entry.path)}
-                                warm={warm}
-                                eager={index < EAGER_REPO_COUNT}
-                            />
+                            <Fragment key={entry.path}>
+                                {placeholderIndex === index ? (
+                                    <SidebarGap
+                                        height={source?.rect.height ?? 32}
+                                    />
+                                ) : null}
+                                <RepoButton
+                                    eager={index < EAGER_REPO_COUNT}
+                                    index={index}
+                                    isSelected={isSelected(entry.path)}
+                                    repoId={entry.repoId}
+                                    repoPath={entry.path}
+                                    type="pinned"
+                                    warm={warm}
+                                />
+                            </Fragment>
                         ))}
-                    </motion.div>
-                </DragDropProvider>
-                {pinned.length > 0 && unpinned.length > 0 ? (
-                    <SidebarSeparator className="my-1 data-[orientation=horizontal]:w-auto" />
-                ) : null}
-                <DragDropProvider
-                    onDragEnd={(event) => {
-                        if (event.canceled) return;
-                        const { source } = event.operation;
-                        if (
-                            isSortable(source) &&
-                            source.initialIndex !== source.index
-                        ) {
-                            if (workspaceState.activeWorkspaceId) {
-                                moveWorkspaceMember(
-                                    workspaceState.activeWorkspaceId,
-                                    String(source.id),
-                                    source.index,
-                                    pinnedRepos
-                                );
-                            } else {
-                                moveRepo(
-                                    String(source.id),
-                                    source.index,
-                                    pinnedRepos
-                                );
-                            }
-                        }
-                    }}
-                >
-                    <motion.div
-                        layout
-                        transition={REPO_TRANSITION}
+                        {placeholderIndex === pinned.length ? (
+                            <SidebarGap height={source?.rect.height ?? 32} />
+                        ) : null}
+                    </>
+                )}
+            </Dnd.SortableGroup>
+            {pinned.length > 0 && unpinned.length > 0 ? (
+                <SidebarSeparator className="my-1 data-[orientation=horizontal]:w-auto" />
+            ) : null}
+            <Dnd.SortableGroup
+                accept="unpinned"
+                axis="y"
+                id="sidebar-unpinned"
+                render={
+                    <div
                         className="flex flex-col gap-1"
                         data-slot="repo-list"
-                    >
+                    />
+                }
+            >
+                {({ placeholderIndex, source }) => (
+                    <>
                         {unpinned.map((entry, index) => (
-                            <RepoButton
-                                key={entry.path}
-                                repoId={entry.repoId}
-                                repoPath={entry.path}
-                                index={index}
-                                modifiers={listModifiers}
-                                isSelected={isSelected(entry.path)}
-                                warm={warm}
-                                eager={pinned.length + index < EAGER_REPO_COUNT}
-                            />
+                            <Fragment key={entry.path}>
+                                {placeholderIndex === index ? (
+                                    <SidebarGap
+                                        height={source?.rect.height ?? 32}
+                                    />
+                                ) : null}
+                                <RepoButton
+                                    eager={
+                                        pinned.length + index < EAGER_REPO_COUNT
+                                    }
+                                    index={index}
+                                    isSelected={isSelected(entry.path)}
+                                    repoId={entry.repoId}
+                                    repoPath={entry.path}
+                                    type="unpinned"
+                                    warm={warm}
+                                />
+                            </Fragment>
                         ))}
-                    </motion.div>
-                </DragDropProvider>
-            </div>
-        </LayoutGroup>
+                        {placeholderIndex === unpinned.length ? (
+                            <SidebarGap height={source?.rect.height ?? 32} />
+                        ) : null}
+                    </>
+                )}
+            </Dnd.SortableGroup>
+        </Dnd.Root>
     );
 }
 

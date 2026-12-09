@@ -20,8 +20,8 @@ import { resolveBounds, constrainDelta } from "./constrain";
 import { liftElement } from "./lift";
 import type { LiftedElement } from "./lift";
 
-const INTERACTIVE =
-    'button, input, textarea, select, a[href], [contenteditable="true"], [data-dnd-no-drag]';
+const NO_DRAG =
+    'input, textarea, select, [contenteditable="true"], [data-dnd-no-drag]';
 const GLIDE_EASING = "cubic-bezier(0.23, 1, 0.32, 1)";
 const GLIDE_DURATION = 180;
 
@@ -115,9 +115,16 @@ export function createPointerSensor(
         x: number,
         y: number,
         source: DragSource,
-        options: PointerSensorOptions
+        options: PointerSensorOptions,
+        gridRects: ReadonlyMap<string, Map<string, DOMRect>> | null = null,
+        groupBounds: ReadonlyMap<string, DOMRect> | null = null
     ): DropTarget | null => {
-        const group = options.registry.findGroupAtPoint(x, y, source);
+        const group = options.registry.findGroupAtPoint(
+            x,
+            y,
+            source,
+            groupBounds
+        );
         if (!group) return null;
         const items = options.registry
             .getSortables(group.id)
@@ -127,7 +134,8 @@ export function createPointerSensor(
             x,
             y,
             group.axis,
-            source.group === group.id ? source.id : null
+            source.group === group.id ? source.id : null,
+            group.axis === "grid" ? (gridRects?.get(group.id) ?? null) : null
         );
         return {
             group: group.id,
@@ -152,16 +160,17 @@ export function createPointerSensor(
         if (event.button !== 0) return;
 
         const target = event.target as Element | null;
-        if (target && target.closest(INTERACTIVE)) return;
+        if (target && target.closest(NO_DRAG)) return;
         if (entry.handle && !(target && entry.handle.contains(target))) {
             return;
         }
 
-        event.preventDefault();
         const element = entry.element;
         const previousTouchAction = element.style.touchAction;
         element.style.touchAction = "none";
+        const previousUserSelect = element.style.userSelect;
         const previousCursor = document.body.style.cursor;
+        const previousBodyUserSelect = document.body.style.userSelect;
         document.body.style.cursor = "grabbing";
 
         const pointerId = event.pointerId;
@@ -177,6 +186,9 @@ export function createPointerSensor(
         let startRect: DOMRect | null = null;
         let axis: DragAxisConstraint = options.axis;
         let bounds: DOMRect | null = null;
+        let gridRects: Map<string, Map<string, DOMRect>> | null = null;
+        let groupBounds: Map<string, DOMRect> | null = null;
+        let stopClickSuppression: (() => void) | null = null;
         let cleaned = false;
 
         const moveTo = (dx: number, dy: number) => {
@@ -185,13 +197,9 @@ export function createPointerSensor(
             lift.move(next.dx, next.dy);
         };
 
-        if (typeof element.setPointerCapture === "function") {
-            try {
-                element.setPointerCapture(pointerId);
-            } catch {
-                // Synthetic pointers in tests have no capture target.
-            }
-        }
+        const preventNativeDrag = (nativeEvent: DragEvent) => {
+            nativeEvent.preventDefault();
+        };
 
         const cleanup = () => {
             if (cleaned) return;
@@ -202,10 +210,18 @@ export function createPointerSensor(
             window.removeEventListener("keydown", keydown);
             window.removeEventListener("keyup", keyup);
             window.removeEventListener("blur", blur);
+            window.removeEventListener("dragstart", preventNativeDrag, true);
             stopScroll?.();
             stopScroll = null;
             element.style.touchAction = previousTouchAction;
+            element.style.userSelect = previousUserSelect;
             document.body.style.cursor = previousCursor;
+            document.body.style.userSelect = previousBodyUserSelect;
+            if (stopClickSuppression) {
+                const remove = stopClickSuppression;
+                stopClickSuppression = null;
+                setTimeout(remove, 0);
+            }
             activeGestures.delete(cleanup);
         };
 
@@ -221,7 +237,14 @@ export function createPointerSensor(
                 return;
             }
             if (!canceled) {
-                const finalTarget = resolve(lastX, lastY, dragSource, options);
+                const finalTarget = resolve(
+                    lastX,
+                    lastY,
+                    dragSource,
+                    options,
+                    gridRects,
+                    groupBounds
+                );
                 options.store.setTarget(finalTarget);
             }
             const stateTarget = options.store.getSnapshot().target;
@@ -267,6 +290,25 @@ export function createPointerSensor(
         const activate = () => {
             if (active) return;
             active = true;
+            const suppressClick = (clickEvent: MouseEvent) => {
+                clickEvent.preventDefault();
+                clickEvent.stopPropagation();
+                stopClickSuppression?.();
+            };
+            window.addEventListener("click", suppressClick, true);
+            stopClickSuppression = () => {
+                window.removeEventListener("click", suppressClick, true);
+                stopClickSuppression = null;
+            };
+            element.style.userSelect = "none";
+            document.body.style.userSelect = "none";
+            if (typeof element.setPointerCapture === "function") {
+                try {
+                    element.setPointerCapture(pointerId);
+                } catch {
+                    // Synthetic pointers in tests have no capture target.
+                }
+            }
             const rect = element.getBoundingClientRect();
             startRect = rect;
             axis = entry.axis ?? options.axis;
@@ -275,7 +317,6 @@ export function createPointerSensor(
                 group: entry.group,
                 registry: options.registry,
             });
-            lift = liftElement(element, { topLayer: options.topLayer });
             const dragSource: DragSource = {
                 id: entry.id,
                 group: entry.group,
@@ -285,10 +326,33 @@ export function createPointerSensor(
                 element,
                 rect,
             };
+            gridRects = new Map();
+            groupBounds = new Map();
+            for (const group of options.registry.getGroups()) {
+                groupBounds.set(
+                    group.id,
+                    options.registry.getGroupBounds(group)
+                );
+                if (group.axis !== "grid") continue;
+                const entries = new Map<string, DOMRect>();
+                for (const item of options.registry.getSortables(group.id)) {
+                    entries.set(item.key, item.element.getBoundingClientRect());
+                }
+                gridRects.set(group.id, entries);
+            }
+            const initial = resolve(
+                lastX,
+                lastY,
+                dragSource,
+                options,
+                gridRects,
+                groupBounds
+            );
+            lift = liftElement(element, { topLayer: options.topLayer });
             source = dragSource;
-            options.store.start(dragSource, currentModifiers);
-            const initial = resolve(lastX, lastY, dragSource, options);
-            options.store.setTarget(initial);
+            flushSync(() => {
+                options.store.start(dragSource, currentModifiers, initial);
+            });
             options.callbacks.current.onDragStart?.({
                 source: dragSource,
                 modifiers: currentModifiers,
@@ -325,7 +389,14 @@ export function createPointerSensor(
             const dragSource = source;
             if (!dragSource) return;
             const previous = options.store.getSnapshot().target;
-            const target = resolve(lastX, lastY, dragSource, options);
+            const target = resolve(
+                lastX,
+                lastY,
+                dragSource,
+                options,
+                gridRects,
+                groupBounds
+            );
             options.store.setTarget(target);
             if (!targetEqual(previous, target)) {
                 options.callbacks.current.onDragOver?.({
@@ -393,6 +464,7 @@ export function createPointerSensor(
         window.addEventListener("keydown", keydown);
         window.addEventListener("keyup", keyup);
         window.addEventListener("blur", blur);
+        window.addEventListener("dragstart", preventNativeDrag, true);
     };
 
     return {
