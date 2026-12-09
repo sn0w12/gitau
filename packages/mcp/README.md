@@ -39,7 +39,7 @@ the new process uses a `-<pid>` suffix instead of sharing it.
 ## Layout
 
 ```text
-apps/mcp/
+packages/mcp/
   src/
     index.ts                 MCP entry and tool registration
     config.ts                repo root and data root
@@ -77,7 +77,7 @@ npm install
 Register it with OpenCode from the repository root:
 
 ```sh
-opencode mcp add gitau -- node apps/mcp/src/index.ts
+opencode mcp add gitau -- node packages/mcp/src/index.ts
 ```
 
 The repository already contains that registration in `opencode.json`.
@@ -184,5 +184,5 @@ stop({ removeData: true })
 - Smoke test:
 
     ```sh
-    node apps/mcp/test-client.ts
+    node packages/mcp/test-client.ts
     ```

@@ -141,7 +141,7 @@ export const GATES = [
 
 const CHANGE_SCOPES = {
     web: [
-        "apps/",
+        "packages/",
         "package.json",
         "package-lock.json",
         ".oxfmtrc.json",
@@ -363,8 +363,19 @@ export function collectChangedFiles(base) {
  */
 
 const TEST_PARSERS = {
-    // `  Tests  1 failed | 442 passed | 3 skipped (446)`
-    vitest: (output) => tallyFrom(output.match(/^\s*Tests\s+(.+)$/m)?.[1]),
+    // One `Tests` line per workspace that runs vitest.
+    vitest: (output) => {
+        let total = null;
+        for (const match of output.matchAll(/^\s*Tests\s+(.+)$/gm)) {
+            const counts = tallyFrom(match[1]);
+            if (counts === null) continue;
+            total ??= { passed: 0, failed: 0, skipped: 0 };
+            total.passed += counts.passed;
+            total.failed += counts.failed;
+            total.skipped += counts.skipped;
+        }
+        return total;
+    },
     // `  Summary [   0.126s] 236 tests run: 236 passed, 0 skipped, 0 failed`
     nextest: (output) => tallyFrom(output.match(/tests run: (.+)$/m)?.[1]),
     // One `test result:` line per target, so this sums the whole workspace.

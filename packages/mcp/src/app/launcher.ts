@@ -75,7 +75,7 @@ export async function startVite(
             "--strictPort",
         ],
         {
-            cwd: path.join(options.repoRoot, "apps", "desktop"),
+            cwd: path.join(options.repoRoot, "packages", "desktop"),
             env: scanEnvironment(options.reactScan),
         }
     ).process;

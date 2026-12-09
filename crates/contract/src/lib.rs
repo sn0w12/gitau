@@ -10,9 +10,9 @@ pub mod scan;
 
 use std::path::Path;
 
-pub const PROTOCOL_TS_PATH: &str = "../../apps/desktop/src/lib/backend/protocol.ts";
+pub const PROTOCOL_TS_PATH: &str = "../../packages/desktop/src/lib/backend/protocol.ts";
 pub const COMMANDS_TS_PATH: &str =
-    "../../apps/desktop/src/lib/backend/transport/commands.generated.ts";
+    "../../packages/desktop/src/lib/backend/transport/commands.generated.ts";
 
 pub fn typescript_contracts() -> Result<(String, String), String> {
     let workspace = scan::load(&scan::workspace_root())?;
@@ -68,7 +68,7 @@ mod tests {
             super::scan::load(&super::scan::workspace_root()).expect("workspace must parse");
         let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let client = std::fs::read_to_string(
-            manifest.join("../../apps/desktop/src/lib/backend/transport/client.ts"),
+            manifest.join("../../packages/desktop/src/lib/backend/transport/client.ts"),
         )
         .expect("client.ts must exist");
         for command in &workspace.commands {

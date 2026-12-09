@@ -29,7 +29,7 @@
         "pnpm-lock.yaml",
         "yarn.lock",
         "routeTree.gen.ts",
-        "apps/desktop/src/lib/settings/settings.generated.ts",
+        "packages/desktop/src/lib/settings/settings.generated.ts",
         "crates/tauri-plugin-prevent-default/assets",
         "crates/tauri-plugin-window-controls-overlay/permissions",
         "crates/tauri-plugin-window-controls-overlay/src/init.js"

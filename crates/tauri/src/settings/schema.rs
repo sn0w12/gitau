@@ -186,7 +186,7 @@ pub fn builtin() -> SettingsSchema {
                             )
                             .description("Color scheme used across the app.")
                             .default_value(SettingValue::Str("system".to_owned())),
-                            // Defaults must match BUNDLED_FONTS in apps/desktop/src/lib/fonts.ts.
+                            // Defaults must match BUNDLED_FONTS in packages/desktop/src/lib/fonts.ts.
                             font("fontSans", "Interface font", "Inter Variable")
                                 .description(
                                     "Typeface used for interface text.",

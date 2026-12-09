@@ -5,9 +5,9 @@
         "pnpm-lock.yaml",
         "yarn.lock",
         "routeTree.gen.ts",
-        "apps/desktop/src/lib/settings/settings.generated.ts",
-        "apps/desktop/src/lib/backend/protocol.ts",
-        "apps/desktop/src/lib/backend/transport/commands.generated.ts",
+        "packages/desktop/src/lib/settings/settings.generated.ts",
+        "packages/desktop/src/lib/backend/protocol.ts",
+        "packages/desktop/src/lib/backend/transport/commands.generated.ts",
         "crates/tauri-plugin-prevent-default/assets",
         "crates/tauri-plugin-window-controls-overlay/permissions",
         "crates/tauri-plugin-window-controls-overlay/src/init.js",
@@ -18,7 +18,7 @@
     "tabWidth": 4,
     "sortImports": true,
     "sortTailwindcss": {
-        "stylesheet": "apps/desktop/src/styles.css",
+        "stylesheet": "packages/desktop/src/styles.css",
         "functions": ["cn", "cva"]
     },
     "sortPackageJson": true

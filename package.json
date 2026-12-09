@@ -3,7 +3,7 @@
     "version": "0.3.1",
     "private": true,
     "workspaces": [
-        "apps/*"
+        "packages/*"
     ],
     "type": "module",
     "scripts": {
@@ -11,7 +11,7 @@
         "build": "npm run build -w @gitau/desktop",
         "build:scan": "npm run build:scan -w @gitau/desktop",
         "preview": "npm run preview -w @gitau/desktop",
-        "test": "npm run test -w @gitau/desktop",
+        "test": "npm run test -w @gitau/desktop && npm run test -w @gitau/dnd",
         "ci": "node scripts/ci.mjs",
         "lint": "oxlint",
         "lint:fix": "oxlint --fix",

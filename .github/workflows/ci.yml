@@ -27,8 +27,8 @@ jobs:
               with:
                   filters: |
                       frontend:
-                        - 'apps/desktop/**'
-                        - 'apps/mcp/**'
+                        - 'packages/desktop/**'
+                        - 'packages/mcp/**'
                         - 'package.json'
                         - 'package-lock.json'
                         - '.oxfmtrc.json'

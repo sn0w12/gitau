@@ -137,7 +137,7 @@ const repoNodeModules = fileURLToPath(
 );
 
 // The workspace hoists dependencies to the repo root while Vite's root is
-// apps/desktop. The alias covers bundled URLs; the middleware covers the raw
+// packages/desktop. The alias covers bundled URLs; the middleware covers the raw
 // /node_modules/* requests index.html makes in dev.
 function hoistedNodeModules(): Plugin {
     const prefix = "/node_modules/";
