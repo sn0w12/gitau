@@ -1,0 +1,217 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { Dnd } from "../src";
+import type { DragEndEvent, DragStartEvent } from "../src";
+
+afterEach(cleanup);
+
+function rectFor(id: string): DOMRect {
+    if (id === "a") return new DOMRect(0, 0, 200, 20);
+    if (id === "b") return new DOMRect(0, 20, 200, 20);
+    return new DOMRect(0, 0, 200, 40);
+}
+
+function mockRects(container: HTMLElement) {
+    const group = container.querySelector<HTMLElement>(
+        '[data-dnd-group="g"]:not([data-dnd-id])'
+    );
+    if (group) group.getBoundingClientRect = () => rectFor("group");
+    for (const element of container.querySelectorAll<HTMLElement>(
+        "[data-dnd-id]"
+    )) {
+        element.getBoundingClientRect = () =>
+            rectFor(element.dataset.dndId ?? "");
+    }
+}
+
+function Harness({
+    onStart,
+    onEnd,
+    disabled = false,
+}: {
+    onStart?: (event: DragStartEvent) => void;
+    onEnd?: (event: DragEndEvent) => void;
+    disabled?: boolean;
+}) {
+    return (
+        <Dnd.Root autoScroll={false} onDragEnd={onEnd} onDragStart={onStart}>
+            <Dnd.SortableGroup id="g">
+                <Dnd.Sortable disabled={disabled} id="a" index={0}>
+                    A
+                </Dnd.Sortable>
+                <Dnd.Sortable id="b" index={1}>
+                    B
+                </Dnd.Sortable>
+            </Dnd.SortableGroup>
+        </Dnd.Root>
+    );
+}
+
+describe("Dnd.Sortable", () => {
+    it("lifts the real element and reports the reduced insertion index", () => {
+        const onStart = vi.fn<(event: DragStartEvent) => void>();
+        const onEnd = vi.fn<(event: DragEndEvent) => void>();
+        const { container } = render(
+            <Harness onEnd={onEnd} onStart={onStart} />
+        );
+        mockRects(container);
+        const a = container.querySelector<HTMLElement>('[data-dnd-id="a"]')!;
+
+        fireEvent.pointerDown(a, {
+            button: 0,
+            pointerId: 1,
+            clientX: 10,
+            clientY: 10,
+        });
+        fireEvent.pointerMove(a, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 30,
+        });
+
+        expect(onStart).toHaveBeenCalledTimes(1);
+        expect(a.style.position).toBe("fixed");
+        expect(a.style.left).toBe("0px");
+
+        fireEvent.pointerUp(a, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 30,
+        });
+
+        expect(onEnd).toHaveBeenCalledTimes(1);
+        const end = onEnd.mock.calls[0]?.[0];
+        expect(end?.canceled).toBe(false);
+        expect(end?.source.id).toBe("a");
+        expect(end?.target).toMatchObject({
+            group: "g",
+            index: 1,
+            insertionIndex: 2,
+        });
+        expect(a.style.position).toBe("");
+    });
+
+    it("reads shift from the release event", () => {
+        const onEnd = vi.fn<(event: DragEndEvent) => void>();
+        const { container } = render(<Harness onEnd={onEnd} />);
+        mockRects(container);
+        const a = container.querySelector<HTMLElement>('[data-dnd-id="a"]')!;
+
+        fireEvent.pointerDown(a, {
+            button: 0,
+            pointerId: 1,
+            clientX: 10,
+            clientY: 10,
+        });
+        fireEvent.pointerMove(a, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 30,
+            shiftKey: true,
+        });
+        fireEvent.pointerUp(a, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 30,
+            shiftKey: true,
+        });
+
+        expect(onEnd.mock.calls[0]?.[0]?.modifiers.shift).toBe(true);
+    });
+
+    it("locks the lifted element to the configured axis", () => {
+        const { container } = render(
+            <Dnd.Root autoScroll={false}>
+                <Dnd.SortableGroup id="g">
+                    <Dnd.Sortable axis="x" id="a" index={0}>
+                        A
+                    </Dnd.Sortable>
+                </Dnd.SortableGroup>
+            </Dnd.Root>
+        );
+        mockRects(container);
+        const a = container.querySelector<HTMLElement>('[data-dnd-id="a"]')!;
+
+        fireEvent.pointerDown(a, {
+            button: 0,
+            pointerId: 1,
+            clientX: 10,
+            clientY: 10,
+        });
+        fireEvent.pointerMove(a, {
+            pointerId: 1,
+            clientX: 30,
+            clientY: 40,
+        });
+
+        expect(a.style.transform).toBe("translate(20px, 0px)");
+    });
+
+    it("does not start from interactive elements", () => {
+        const onStart = vi.fn();
+        const onEnd = vi.fn();
+        const { container } = render(
+            <Dnd.Root onDragEnd={onEnd} onDragStart={onStart}>
+                <Dnd.SortableGroup id="g">
+                    <Dnd.Sortable id="a" index={0}>
+                        <button type="button">Remove</button>
+                    </Dnd.Sortable>
+                </Dnd.SortableGroup>
+            </Dnd.Root>
+        );
+        mockRects(container);
+        const button = container.querySelector("button")!;
+
+        fireEvent.pointerDown(button, {
+            button: 0,
+            pointerId: 1,
+            clientX: 10,
+            clientY: 10,
+        });
+        fireEvent.pointerMove(button, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 30,
+        });
+        fireEvent.pointerUp(button, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 30,
+        });
+
+        expect(onStart).not.toHaveBeenCalled();
+        expect(onEnd).not.toHaveBeenCalled();
+    });
+
+    it("ignores disabled sortables", () => {
+        const onStart = vi.fn();
+        const onEnd = vi.fn();
+        const { container } = render(
+            <Harness disabled onEnd={onEnd} onStart={onStart} />
+        );
+        mockRects(container);
+        const a = container.querySelector<HTMLElement>('[data-dnd-id="a"]')!;
+
+        fireEvent.pointerDown(a, {
+            button: 0,
+            pointerId: 1,
+            clientX: 10,
+            clientY: 10,
+        });
+        fireEvent.pointerMove(a, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 30,
+        });
+        fireEvent.pointerUp(a, {
+            pointerId: 1,
+            clientX: 10,
+            clientY: 30,
+        });
+
+        expect(onStart).not.toHaveBeenCalled();
+        expect(onEnd).not.toHaveBeenCalled();
+    });
+});

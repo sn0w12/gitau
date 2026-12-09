@@ -1,0 +1,19 @@
+{
+    "name": "@gitau/dnd",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Headless, Base UI-style drag and drop for React.",
+    "type": "module",
+    "sideEffects": false,
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run"
+    },
+    "peerDependencies": {
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1"
+    }
+}
