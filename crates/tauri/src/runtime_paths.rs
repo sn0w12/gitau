@@ -32,6 +32,14 @@ mod tests {
 
     #[test]
     fn parses_absolute_data_dir() {
+        let root = std::env::current_dir().unwrap().join("fixtures/gitau");
+        let parsed = data_dir_from(args(&["--data-dir", root.to_str().unwrap()]));
+        assert_eq!(parsed, Some(root));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn keeps_windows_drive_paths_intact() {
         let parsed = data_dir_from(args(&["--data-dir", "C:/fixtures/gitau"]));
         assert_eq!(parsed, Some(PathBuf::from("C:/fixtures/gitau")));
     }

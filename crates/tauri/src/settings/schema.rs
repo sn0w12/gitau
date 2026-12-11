@@ -31,6 +31,7 @@ fn syntax_theme_select(
         label,
         SettingType::Select {
             options: syntax_theme_options(dark),
+            source: None,
         },
     )
     .description(description)
@@ -54,6 +55,26 @@ fn select(
                 .iter()
                 .map(|(value, option_label)| SelectOption::new(value, option_label))
                 .collect(),
+            source: None,
+        },
+    )
+}
+
+fn select_with_source(
+    key: &'static str,
+    label: &'static str,
+    source: &'static str,
+    options: &[(&'static str, &'static str)],
+) -> SettingDefinition {
+    SettingDefinition::new(
+        key,
+        label,
+        SettingType::Select {
+            options: options
+                .iter()
+                .map(|(value, option_label)| SelectOption::new(value, option_label))
+                .collect(),
+            source: Some(source),
         },
     )
 }
@@ -142,6 +163,19 @@ pub fn builtin() -> SettingsSchema {
                         ],
                     },
                     SettingsSection {
+                        id: "workspaces",
+                        title: "Workspaces",
+                        settings: vec![
+                            select_with_source(
+                                "newRepoDestination",
+                                "New repository destination",
+                                "workspaces",
+                                &[("current", "Current workspace"), ("unfiled", "Unfiled")],
+                            )
+                            .default_value(SettingValue::Str("current".to_owned())),
+                        ],
+                    },
+                    SettingsSection {
                         id: "appearance",
                         title: "Appearance",
                         settings: vec![
@@ -152,7 +186,7 @@ pub fn builtin() -> SettingsSchema {
                             )
                             .description("Color scheme used across the app.")
                             .default_value(SettingValue::Str("system".to_owned())),
-                            // Defaults must match BUNDLED_FONTS in apps/desktop/src/lib/fonts.ts.
+                            // Defaults must match BUNDLED_FONTS in packages/desktop/src/lib/fonts.ts.
                             font("fontSans", "Interface font", "Inter Variable")
                                 .description(
                                     "Typeface used for interface text.",
