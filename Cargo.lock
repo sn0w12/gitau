@@ -2346,7 +2346,7 @@ version = "0.3.1"
 dependencies = [
  "fontdb",
  "git",
- "glib 0.18.5",
+ "glib 0.22.10",
  "highlight",
  "icons",
  "libc",
@@ -2786,7 +2786,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c91d8cffac8849493a82233811bd02b2b183b8cf39bf704de0fa0841b737595"
 dependencies = [
  "bstr",
- "hashbrown 0.17.1",
+ "hashbrown 0.16.1",
 ]
 
 [[package]]
