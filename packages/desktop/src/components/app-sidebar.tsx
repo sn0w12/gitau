@@ -2,6 +2,7 @@ import { Dnd } from "@gitau/dnd";
 import { useSelector } from "@tanstack/react-store";
 import {
     CircleDot,
+    Component,
     CornerUpRight,
     Download,
     FlaskConical,
@@ -774,14 +775,24 @@ function AccountButton() {
                             <ContextMenuShortcut shortcut="goToSettings" />
                         </MenuItem>
                         {import.meta.env.DEV ? (
-                            <MenuItem
-                                onClick={() =>
-                                    void router?.navigate({ to: "/dev" })
-                                }
-                            >
-                                <FlaskConical />
-                                Dev playground
-                            </MenuItem>
+                            <>
+                                <MenuItem
+                                    onClick={() =>
+                                        void router?.navigate({ to: "/dev" })
+                                    }
+                                >
+                                    <FlaskConical />
+                                    Dev playground
+                                </MenuItem>
+                                <MenuItem
+                                    onClick={() =>
+                                        void router?.navigate({ to: "/dev/ui" })
+                                    }
+                                >
+                                    <Component />
+                                    UI components
+                                </MenuItem>
+                            </>
                         ) : null}
                     </MenuGroup>
                 </MenuPopup>

@@ -161,6 +161,21 @@ export function createTabRouteTree(options: { tabId?: string } = {}) {
           })
         : null;
 
+    const devUiRoute = import.meta.env.DEV
+        ? createRoute({
+              getParentRoute: () => rootRoute,
+              path: "/dev/ui",
+              component: timedPage(
+                  "dev-ui",
+                  lazyRouteComponent(
+                      () => import("@/routes/dev-ui-page"),
+                      "DevUiPage"
+                  )
+              ),
+              loader: () => applyTitle("UI components"),
+          })
+        : null;
+
     const repoRoute = createRoute({
         getParentRoute: () => rootRoute,
         path: "/repo/$repoId",
@@ -251,6 +266,7 @@ export function createTabRouteTree(options: { tabId?: string } = {}) {
         issuesRoute,
         pullsRoute,
         ...(devRoute ? [devRoute] : []),
+        ...(devUiRoute ? [devUiRoute] : []),
         repoRoute,
         repoIssueRoute,
         repoPullRoute,

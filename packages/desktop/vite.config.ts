@@ -147,7 +147,12 @@ function hoistedNodeModules(): Plugin {
         configureServer(server) {
             server.middlewares.use((request, _response, next) => {
                 const url = request.url ?? "";
-                if (url.startsWith(prefix)) {
+                // Vite serves its optimized deps from this same path, but they
+                // live under the Vite root's cache, not the hoisted one.
+                if (
+                    url.startsWith(prefix) &&
+                    !url.startsWith(`${prefix}.vite/`)
+                ) {
                     request.url = `/@fs/${root}/${url.slice(prefix.length)}`;
                 }
                 next();
