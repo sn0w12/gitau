@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use common::TestRepo;
 use git::api::changes::StatusOptions;
-use git::api::remotes::{CloneEvent, CloneRequest, GitPullRequest, PushRequest, RemoteAddRequest};
+use git::api::remotes::{
+    CloneEvent, CloneRequest, FetchRequest, GitPullRequest, PushRequest, RemoteAddRequest,
+};
 use git::{Backend, BackendConfig};
 
 fn futures_block<F: std::future::Future>(future: F) -> F::Output {
@@ -169,6 +171,104 @@ fn local_remote_push_clone_and_pull_round_trip() {
         git::engines::git2::workflows::WorkflowOutcome::FastForwarded { .. }
     ));
     assert!(std::path::Path::new(&stale_root).join("third.txt").exists());
+}
+
+#[test]
+fn pull_uses_configured_fetch_refspec_destination() {
+    let seed = TestRepo::init("custom-refspec-seed");
+    seed.initial_commit(&[("hello.txt", "one\n")]);
+    let branch = default_branch(&seed);
+
+    let bare_dir = tempfile::tempdir().unwrap();
+    let bare_path = bare_dir.path().join("origin.git");
+    git2::build::RepoBuilder::new()
+        .bare(true)
+        .clone(&seed.root.to_string_lossy(), &bare_path)
+        .unwrap();
+
+    let backend = Backend::new(BackendConfig::default());
+    let seed_opened = futures_block(backend.open_repository(&seed.root)).unwrap();
+    futures_block(backend.add_remote(
+        seed_opened.id,
+        RemoteAddRequest {
+            name: "origin".into(),
+            url: bare_path.to_string_lossy().into_owned(),
+            fetch_refspec: None,
+        },
+        None,
+    ))
+    .unwrap();
+    let refspec = format!("{branch}:{branch}");
+    futures_block(backend.push(
+        seed_opened.id,
+        PushRequest {
+            remote: "origin".into(),
+            refspecs: vec![refspec.clone()],
+            ..Default::default()
+        },
+        Default::default(),
+    ))
+    .unwrap();
+
+    let clone_dir = tempfile::tempdir().unwrap();
+    let clone_path = clone_dir.path().join("client");
+    let client = git2::build::RepoBuilder::new()
+        .clone(&bare_path.to_string_lossy(), &clone_path)
+        .unwrap();
+    client
+        .config()
+        .unwrap()
+        .set_str("remote.origin.fetch", "+refs/heads/*:refs/remotes/{name}/*")
+        .unwrap();
+    client
+        .find_reference(&format!("refs/remotes/origin/{branch}"))
+        .unwrap()
+        .delete()
+        .unwrap();
+    drop(client);
+
+    let client_opened = futures_block(backend.open_repository(&clone_path)).unwrap();
+    futures_block(backend.fetch(
+        client_opened.id,
+        FetchRequest {
+            remote: "origin".into(),
+            ..Default::default()
+        },
+        Default::default(),
+    ))
+    .unwrap();
+
+    seed.write("second.txt", "two\n");
+    seed.commit_all("second");
+    futures_block(backend.push(
+        seed_opened.id,
+        PushRequest {
+            remote: "origin".into(),
+            refspecs: vec![refspec],
+            ..Default::default()
+        },
+        Default::default(),
+    ))
+    .unwrap();
+
+    let pulled = futures_block(backend.pull(
+        client_opened.id,
+        GitPullRequest {
+            remote: "origin".into(),
+            branch: Some(branch),
+            fast_forward_only: true,
+            rebase: false,
+            credential: None,
+        },
+        None,
+        Default::default(),
+    ))
+    .unwrap();
+    assert!(matches!(
+        pulled,
+        git::engines::git2::workflows::WorkflowOutcome::FastForwarded { .. }
+    ));
+    assert!(clone_path.join("second.txt").exists());
 }
 
 #[test]

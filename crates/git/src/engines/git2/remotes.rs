@@ -310,19 +310,18 @@ pub struct PullPlan {
 }
 
 pub fn resolve_pull_upstream(repo: &Repository, request: &GitPullRequest) -> Result<PullPlan> {
+    let head_branch = match repo.head() {
+        Ok(head) => head.shorthand().ok().map(str::to_owned),
+        Err(_) => None,
+    };
     let branch_name = match &request.branch {
         Some(branch) => branch.clone(),
-        None => {
-            let head = repo.head()?;
-            head.shorthand()
-                .ok()
-                .map(str::to_owned)
-                .ok_or_else(|| GitError::Conflict {
-                    details: "detached HEAD has no tracking branch".into(),
-                })?
-        }
+        None => head_branch.clone().ok_or_else(|| GitError::Conflict {
+            details: "detached HEAD has no tracking branch".into(),
+        })?,
     };
-    let upstream_full = format!("refs/remotes/{}/{branch_name}", request.remote);
+    let upstream_full = fetch_destination(repo, &request.remote, &branch_name)
+        .unwrap_or_else(|| format!("refs/remotes/{}/{branch_name}", request.remote));
     if repo.find_reference(&upstream_full).is_err() {
         return Err(GitError::ReferenceNotFound {
             name: upstream_full,
@@ -331,6 +330,24 @@ pub fn resolve_pull_upstream(repo: &Repository, request: &GitPullRequest) -> Res
     Ok(PullPlan {
         upstream_spec: crate::domain::RevisionSpec::parse(&upstream_full)?,
     })
+}
+
+fn fetch_destination(repo: &Repository, remote_name: &str, branch_name: &str) -> Option<String> {
+    let remote = repo.find_remote(remote_name).ok()?;
+    let source = format!("refs/heads/{branch_name}");
+    for spec in remote.refspecs() {
+        if spec.direction() != git2::Direction::Fetch || !spec.src_matches(&source) {
+            continue;
+        }
+        let Ok(dst) = spec.transform(&source) else {
+            continue;
+        };
+        let Ok(dst) = dst.as_str() else {
+            continue;
+        };
+        return Some(dst.to_owned());
+    }
+    None
 }
 
 pub fn clone(
