@@ -1,6 +1,7 @@
 import { flushSync } from "react-dom";
 
 import { insertionIndex, visualInsertionIndex } from "../core/geometry";
+import type { DraggedGeometry } from "../core/geometry";
 import type { DndRegistry, SortableEntry } from "../core/registry";
 import type { DragStore } from "../core/store";
 import type {
@@ -117,7 +118,8 @@ export function createPointerSensor(
         source: DragSource,
         options: PointerSensorOptions,
         gridRects: ReadonlyMap<string, Map<string, DOMRect>> | null = null,
-        groupBounds: ReadonlyMap<string, DOMRect> | null = null
+        groupBounds: ReadonlyMap<string, DOMRect> | null = null,
+        dragged: DraggedGeometry | null = null
     ): DropTarget | null => {
         const group = options.registry.findGroupAtPoint(
             x,
@@ -135,7 +137,8 @@ export function createPointerSensor(
             y,
             group.axis,
             source.group === group.id ? source.id : null,
-            group.axis === "grid" ? (gridRects?.get(group.id) ?? null) : null
+            group.axis === "grid" ? (gridRects?.get(group.id) ?? null) : null,
+            dragged
         );
         return {
             group: group.id,
@@ -178,12 +181,16 @@ export function createPointerSensor(
         const startY = event.clientY;
         let lastX = startX;
         let lastY = startY;
+        let directionX = 0;
+        let directionY = 0;
         let active = false;
         let lift: LiftedElement | null = null;
         let stopScroll: (() => void) | null = null;
         let currentModifiers: DragModifiers = modifiersFromEvent(event);
         let source: DragSource | null = null;
         let startRect: DOMRect | null = null;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
         let axis: DragAxisConstraint = options.axis;
         let bounds: DOMRect | null = null;
         let gridRects: Map<string, Map<string, DOMRect>> | null = null;
@@ -191,10 +198,33 @@ export function createPointerSensor(
         let stopClickSuppression: (() => void) | null = null;
         let cleaned = false;
 
+        const trackPointer = (x: number, y: number) => {
+            if (x !== lastX) directionX = x > lastX ? 1 : -1;
+            if (y !== lastY) directionY = y > lastY ? 1 : -1;
+            lastX = x;
+            lastY = y;
+        };
+
         const moveTo = (dx: number, dy: number) => {
             if (!lift || !startRect) return;
             const next = constrainDelta(dx, dy, startRect, bounds, axis);
+            dragOffsetX = next.dx;
+            dragOffsetY = next.dy;
             lift.move(next.dx, next.dy);
+        };
+
+        const draggedGeometry = (): DraggedGeometry | null => {
+            if (!startRect) return null;
+            return {
+                rect: new DOMRect(
+                    startRect.left + dragOffsetX,
+                    startRect.top + dragOffsetY,
+                    startRect.width,
+                    startRect.height
+                ),
+                deltaX: directionX,
+                deltaY: directionY,
+            };
         };
 
         const preventNativeDrag = (nativeEvent: DragEvent) => {
@@ -243,7 +273,8 @@ export function createPointerSensor(
                     dragSource,
                     options,
                     gridRects,
-                    groupBounds
+                    groupBounds,
+                    draggedGeometry()
                 );
                 options.store.setTarget(finalTarget);
             }
@@ -340,15 +371,16 @@ export function createPointerSensor(
                 }
                 gridRects.set(group.id, entries);
             }
+            lift = liftElement(element, { topLayer: options.topLayer });
             const initial = resolve(
                 lastX,
                 lastY,
                 dragSource,
                 options,
                 gridRects,
-                groupBounds
+                groupBounds,
+                draggedGeometry()
             );
-            lift = liftElement(element, { topLayer: options.topLayer });
             source = dragSource;
             flushSync(() => {
                 options.store.start(dragSource, currentModifiers, initial);
@@ -373,8 +405,7 @@ export function createPointerSensor(
 
         const move = (moveEvent: PointerEvent) => {
             if (moveEvent.pointerId !== pointerId) return;
-            lastX = moveEvent.clientX;
-            lastY = moveEvent.clientY;
+            trackPointer(moveEvent.clientX, moveEvent.clientY);
             currentModifiers = modifiersFromEvent(moveEvent);
             if (!active) {
                 const dx = lastX - startX;
@@ -395,7 +426,8 @@ export function createPointerSensor(
                 dragSource,
                 options,
                 gridRects,
-                groupBounds
+                groupBounds,
+                draggedGeometry()
             );
             options.store.setTarget(target);
             if (!targetEqual(previous, target)) {
@@ -417,8 +449,7 @@ export function createPointerSensor(
 
         const up = (upEvent: PointerEvent) => {
             if (upEvent.pointerId !== pointerId) return;
-            lastX = upEvent.clientX;
-            lastY = upEvent.clientY;
+            trackPointer(upEvent.clientX, upEvent.clientY);
             currentModifiers = modifiersFromEvent(upEvent);
             if (!active) {
                 cleanup();

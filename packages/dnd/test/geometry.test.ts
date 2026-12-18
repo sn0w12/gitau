@@ -53,6 +53,42 @@ describe("insertionIndex", () => {
         expect(insertionIndex(items, 50, 25, "y", "a")).toBe(0);
         expect(insertionIndex(items, 50, 100, "y", "c")).toBe(2);
     });
+
+    it("reorders wide horizontal items with their leading edge moving forward", () => {
+        const tabs = [
+            entry("wide", new DOMRect(0, 0, 240, 20)),
+            entry("small", new DOMRect(240, 0, 40, 20)),
+        ];
+        const dragged = {
+            rect: new DOMRect(20, 0, 240, 20),
+            deltaX: 1,
+            deltaY: 0,
+        };
+        expect(insertionIndex(tabs, 20, 10, "x", "wide", null, dragged)).toBe(
+            1
+        );
+    });
+
+    it("reorders wide horizontal items with their trailing edge moving backward", () => {
+        const tabs = [
+            entry("small", new DOMRect(0, 0, 40, 20)),
+            entry("wide", new DOMRect(40, 0, 240, 20)),
+        ];
+        expect(
+            insertionIndex(tabs, 39, 10, "x", "wide", null, {
+                rect: new DOMRect(39, 0, 240, 20),
+                deltaX: -1,
+                deltaY: 0,
+            })
+        ).toBe(1);
+        expect(
+            insertionIndex(tabs, 19, 10, "x", "wide", null, {
+                rect: new DOMRect(19, 0, 240, 20),
+                deltaX: -1,
+                deltaY: 0,
+            })
+        ).toBe(0);
+    });
 });
 
 describe("gridInsertionIndex", () => {
@@ -71,9 +107,33 @@ describe("gridInsertionIndex", () => {
         expect(insertionIndex(grid, 160, 80, "grid", null)).toBe(4);
     });
 
-    it("keeps the reduced list when the source is excluded", () => {
-        expect(insertionIndex(grid, 50, 80, "grid", "a")).toBe(1);
-        expect(insertionIndex(grid, 150, 80, "grid", "a")).toBe(2);
+    it("maps the nearest slot to the reduced insertion index", () => {
+        expect(insertionIndex(grid, 50, 80, "grid", "a")).toBe(2);
+        expect(insertionIndex(grid, 150, 80, "grid", "a")).toBe(3);
+    });
+
+    it("keeps the source slot when picked up in its own cell", () => {
+        const wideGrid = [
+            entry("a", new DOMRect(0, 0, 300, 144)),
+            entry("b", new DOMRect(300, 0, 300, 144)),
+            entry("c", new DOMRect(0, 144, 300, 144)),
+            entry("d", new DOMRect(300, 144, 300, 144)),
+        ];
+        expect(insertionIndex(wideGrid, 150, 72, "grid", "a")).toBe(0);
+        expect(
+            insertionIndex(wideGrid, 450, 72, "grid", "a", null, {
+                rect: new DOMRect(300, 0, 300, 144),
+                deltaX: 1,
+                deltaY: 0,
+            })
+        ).toBe(1);
+        expect(
+            insertionIndex(wideGrid, 150, 216, "grid", "a", null, {
+                rect: new DOMRect(0, 144, 300, 144),
+                deltaX: 0,
+                deltaY: 1,
+            })
+        ).toBe(2);
     });
 });
 

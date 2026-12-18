@@ -131,6 +131,64 @@ describe("Dnd.Sortable grid groups", () => {
     });
 });
 
+describe("Dnd.Sortable wide horizontal items", () => {
+    it("moves a wide tab past a small one after a short drag", () => {
+        const onEnd = vi.fn<(event: DragEndEvent) => void>();
+        const { container } = render(
+            <Dnd.Root
+                autoScroll={false}
+                axis="x"
+                bounds="group"
+                onDragEnd={onEnd}
+            >
+                <Dnd.SortableGroup axis="x" id="tabs">
+                    <Dnd.Sortable id="wide" index={0}>
+                        Wide
+                    </Dnd.Sortable>
+                    <Dnd.Sortable id="small" index={1}>
+                        Small
+                    </Dnd.Sortable>
+                </Dnd.SortableGroup>
+            </Dnd.Root>
+        );
+        const group = container.querySelector<HTMLElement>(
+            '[data-dnd-group="tabs"]:not([data-dnd-id])'
+        )!;
+        group.getBoundingClientRect = () => new DOMRect(0, 0, 280, 20);
+        const wide = container.querySelector<HTMLElement>(
+            '[data-dnd-id="wide"]'
+        )!;
+        wide.getBoundingClientRect = () => new DOMRect(0, 0, 240, 20);
+        const small = container.querySelector<HTMLElement>(
+            '[data-dnd-id="small"]'
+        )!;
+        small.getBoundingClientRect = () => new DOMRect(240, 0, 40, 20);
+
+        fireEvent.pointerDown(wide, {
+            button: 0,
+            pointerId: 1,
+            clientX: 10,
+            clientY: 10,
+        });
+        fireEvent.pointerMove(wide, {
+            pointerId: 1,
+            clientX: 30,
+            clientY: 10,
+        });
+        fireEvent.pointerUp(wide, {
+            pointerId: 1,
+            clientX: 30,
+            clientY: 10,
+        });
+
+        expect(onEnd).toHaveBeenCalledTimes(1);
+        expect(onEnd.mock.calls[0]?.[0]?.target).toMatchObject({
+            group: "tabs",
+            index: 1,
+        });
+    });
+});
+
 describe("Dnd.Sortable", () => {
     it("lifts the real element and reports the reduced insertion index", () => {
         const onStart = vi.fn<(event: DragStartEvent) => void>();

@@ -8,17 +8,42 @@ function isExcluded(
     return exclude !== null && item.id === exclude;
 }
 
+export interface DraggedGeometry {
+    rect: DOMRect;
+    deltaX: number;
+    deltaY: number;
+}
+
+function axisCoordinate(
+    x: number,
+    y: number,
+    axis: "x" | "y",
+    dragged: DraggedGeometry | null | undefined
+): number {
+    if (!dragged) return axis === "x" ? x : y;
+    if (axis === "x") {
+        if (dragged.deltaX > 0) return dragged.rect.right;
+        if (dragged.deltaX < 0) return dragged.rect.left;
+        return x;
+    }
+    if (dragged.deltaY > 0) return dragged.rect.bottom;
+    if (dragged.deltaY < 0) return dragged.rect.top;
+    return y;
+}
+
 export function insertionIndex(
     items: readonly SortableEntry[],
     x: number,
     y: number,
     axis: DragAxis,
     exclude: UniqueIdentifier | null,
-    rects?: ReadonlyMap<string, DOMRect> | null
+    rects?: ReadonlyMap<string, DOMRect> | null,
+    dragged?: DraggedGeometry | null
 ): number {
     if (axis === "grid") {
-        return gridInsertionIndex(items, x, y, exclude, rects);
+        return gridInsertionIndex(items, x, y, exclude, rects, dragged);
     }
+    const coordinate = axisCoordinate(x, y, axis, dragged);
     let index = 0;
     for (const item of items) {
         if (isExcluded(item, exclude)) continue;
@@ -27,33 +52,40 @@ export function insertionIndex(
             axis === "x"
                 ? rect.left + rect.width / 2
                 : rect.top + rect.height / 2;
-        const coordinate = axis === "x" ? x : y;
         if (coordinate < midpoint) break;
         index += 1;
     }
     return index;
 }
 
-/** Nearest card center picks the slot; the pointer side picks before or after. */
+/**
+ * Nearest card center picks the target slot in the original grid. When the
+ * source is part of the group its original slot stays a candidate, so pickup
+ * never jumps and slot order maps straight to the reduced insertion index.
+ */
 export function gridInsertionIndex(
     items: readonly SortableEntry[],
     x: number,
     y: number,
     exclude: UniqueIdentifier | null,
-    rects?: ReadonlyMap<string, DOMRect> | null
+    rects?: ReadonlyMap<string, DOMRect> | null,
+    dragged?: DraggedGeometry | null
 ): number {
-    const candidates = items.filter((item) => !isExcluded(item, exclude));
-    if (candidates.length === 0) return 0;
+    if (items.length === 0) return 0;
+    const pointX = dragged ? dragged.rect.left + dragged.rect.width / 2 : x;
+    const pointY = dragged ? dragged.rect.top + dragged.rect.height / 2 : y;
 
     let bestIndex = 0;
     let bestDistance = Number.POSITIVE_INFINITY;
     let bestRect: DOMRect | null = null;
-    for (const [index, item] of candidates.entries()) {
+    let sourceInGroup = false;
+    for (const [index, item] of items.entries()) {
+        if (isExcluded(item, exclude)) sourceInGroup = true;
         const rect =
             rects?.get(item.key) ?? item.element.getBoundingClientRect();
         const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
-        const distance = (x - centerX) ** 2 + (y - centerY) ** 2;
+        const distance = (pointX - centerX) ** 2 + (pointY - centerY) ** 2;
         if (distance < bestDistance) {
             bestIndex = index;
             bestDistance = distance;
@@ -61,12 +93,15 @@ export function gridInsertionIndex(
         }
     }
     if (bestRect === null) return 0;
+    if (sourceInGroup) return bestIndex;
 
     const centerX = bestRect.left + bestRect.width / 2;
     const centerY = bestRect.top + bestRect.height / 2;
-    const vertical = y - centerY;
+    const vertical = pointY - centerY;
     const after =
-        Math.abs(vertical) > bestRect.height / 3 ? vertical > 0 : x > centerX;
+        Math.abs(vertical) > bestRect.height / 3
+            ? vertical > 0
+            : pointX > centerX;
     return bestIndex + (after ? 1 : 0);
 }
 
