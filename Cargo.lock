@@ -97,7 +97,7 @@ checksum = "4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299"
 
 [[package]]
 name = "ansi"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "serde",
 ]
@@ -848,7 +848,7 @@ dependencies = [
 
 [[package]]
 name = "contract"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "syn 2.0.119",
 ]
@@ -1704,7 +1704,7 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "forge-core"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "ansi",
  "keyring",
@@ -1719,7 +1719,7 @@ dependencies = [
 
 [[package]]
 name = "forge-github"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "ansi",
  "chrono",
@@ -1749,7 +1749,7 @@ dependencies = [
 
 [[package]]
 name = "fs-util"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "tempfile",
 ]
@@ -2119,7 +2119,7 @@ dependencies = [
 
 [[package]]
 name = "git"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "ansi",
  "chrono",
@@ -2164,7 +2164,7 @@ dependencies = [
 
 [[package]]
 name = "gitau"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "fontdb",
  "git",
@@ -3452,7 +3452,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "highlight"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "criterion",
  "serde",
@@ -3621,7 +3621,7 @@ dependencies = [
 
 [[package]]
 name = "icons"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64 0.23.1",
  "criterion",
@@ -4103,7 +4103,7 @@ dependencies = [
 
 [[package]]
 name = "language"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "criterion",
  "git2",
@@ -6815,7 +6815,7 @@ dependencies = [
 
 [[package]]
 name = "telemetry"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "criterion",
  "quanta",
@@ -6829,7 +6829,7 @@ dependencies = [
 
 [[package]]
 name = "telemetry-macros"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "proc-macro2",
  "quote",
