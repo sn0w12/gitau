@@ -51,6 +51,12 @@ function createTickFormatter(bucketSize: ChartBucketSize) {
     };
 }
 
+export function EmptyHistoryChart() {
+    return (
+        <div className="h-[calc(var(--spacing)*18.5-1px)] w-full border-b border-transparent" />
+    );
+}
+
 export function HistoryChartView({ repoId }: { repoId: number }) {
     const chart = useHistoryChart(repoId);
     const data = chart.data;
@@ -87,7 +93,7 @@ export function HistoryChartView({ repoId }: { repoId: number }) {
             </div>
         );
     } else if (!chart.isPending && rows.length === 0) {
-        return null;
+        return <EmptyHistoryChart />;
     }
 
     return (
@@ -98,12 +104,7 @@ export function HistoryChartView({ repoId }: { repoId: number }) {
             {Chart !== null && rows.length > 0 ? (
                 <Chart rows={rows} />
             ) : (
-                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                    <div className="flex items-center justify-center gap-2 rounded-md border bg-background px-2 py-0.5 text-sm text-primary">
-                        <div className="h-3 w-3 animate-spin rounded-full border border-border border-t-primary" />
-                        <span>Loading</span>
-                    </div>
-                </div>
+                <EmptyHistoryChart />
             )}
         </div>
     );

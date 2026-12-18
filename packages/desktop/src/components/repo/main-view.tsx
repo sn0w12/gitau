@@ -17,7 +17,10 @@ import { ConflictDiffViewer } from "../diff/conflict-diff-viewer";
 import { DiffViewer } from "../diff/diff-viewer";
 import { CatCurled, CatSitting, CatStretching } from "../icons/cat";
 import { CommitGraphView } from "./history/commit-graph-view";
-import { HistoryChartView } from "./history/history-chart-view";
+import {
+    EmptyHistoryChart,
+    HistoryChartView,
+} from "./history/history-chart-view";
 import { IssuesView } from "./issues/issues-view";
 import { PullRequestsView } from "./pulls/pulls-view";
 import { ReadmeView } from "./readme/readme-view";
@@ -288,9 +291,7 @@ function DeferredHistoryChart({ repoId }: { repoId: number }) {
         return () => cancelAnimationFrame(frame);
     }, []);
     if (!ready) {
-        return (
-            <div className="h-[calc(var(--spacing)*18.5-1px)] w-full border-b" />
-        );
+        return <EmptyHistoryChart />;
     }
     return <HistoryChartView repoId={repoId} />;
 }
