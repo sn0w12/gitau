@@ -65,9 +65,9 @@ jobs:
                     # graphics drivers. 24.04's 2.39 cannot, so Chromium falls
                     # back to software rendering on newer distros.
                     - platform: "ubuntu-26.04"
-                      args: "--bundles appimage --config .appimage/tauri.appimage.conf.json"
+                      args: "--bundles appimage"
                     - platform: "ubuntu-26.04-arm"
-                      args: "--bundles appimage --config .appimage/tauri.appimage.conf.json"
+                      args: "--bundles appimage"
 
         runs-on: ${{ matrix.platform }}
         env:
@@ -106,16 +106,10 @@ jobs:
             - name: Install frontend dependencies
               run: npm ci
 
-            - name: Configure AppImage NSS libraries
-              if: runner.os == 'Linux'
-              run: node scripts/appimage-nss.mjs
-
             - name: Build and publish
               uses: tauri-apps/tauri-action@v1
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  ANYLINUX_LIB_SOURCE: https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/d1bb26882eded9576bb0760aeb848179bbf64e9b/useful-tools/lib/anylinux.c
-                  GTK_CLASS_FIX_SOURCE: https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/d1bb26882eded9576bb0760aeb848179bbf64e9b/useful-tools/lib/gtk-class-fix.c
               with:
                   tagName: v__VERSION__
                   releaseName: "Preview v__VERSION__"

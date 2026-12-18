@@ -25,7 +25,7 @@
         "create-dev-workspace": "node scripts/create-dev-workspace.mjs"
     },
     "devDependencies": {
-        "@tauri-apps/cli": "3.0.0-alpha.5",
+        "@tauri-apps/cli": "3.0.0-alpha.7",
         "dotenv-cli": "^11.0.0",
         "oxfmt": "^0.74.0",
         "oxlint": "^1.89.0"

@@ -71,9 +71,9 @@ syntect = { version = "5", default-features = false, features = [
     "regex-onig",
     "yaml-load",
 ] }
-tauri = "3.0.0-alpha.5"
-tauri-build = "3.0.0-alpha.4"
-tauri-plugin = { version = "3.0.0-alpha.4", features = ["build"] }
+tauri = "3.0.0-alpha.7"
+tauri-build = "3.0.0-alpha.5"
+tauri-plugin = { version = "3.0.0-alpha.5", features = ["build"] }
 tauri-plugin-dialog = { version = "3.0.0-alpha.4", default-features = false, features = [
     "xdg-portal",
 ] }
@@ -84,10 +84,8 @@ tauri-plugin-prevent-default = { path = "crates/tauri-plugin-prevent-default" }
 tauri-plugin-process = "3.0.0-alpha.3"
 tauri-plugin-updater = "3.0.0-alpha.3"
 tauri-plugin-window-controls-overlay = { path = "crates/tauri-plugin-window-controls-overlay" }
-# alpha.6 ships CEF 154, which dropped libEGL.so and libGLESv2.so while
-# tauri-bundler alpha.4 still copies them, so deb/appimage bundling aborts.
-tauri-runtime-cef = "=3.0.0-alpha.5"
-tauri-runtime-wry = "3.0.0-alpha.5"
+tauri-runtime-cef = "3.0.0-alpha.8"
+tauri-runtime-wry = "3.0.0-alpha.7"
 telemetry = { path = "crates/telemetry" }
 telemetry-macros = { path = "crates/telemetry-macros" }
 tempfile = "3"
