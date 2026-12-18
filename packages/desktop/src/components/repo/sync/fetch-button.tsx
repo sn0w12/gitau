@@ -239,7 +239,7 @@ function AheadBehind({ ahead, behind }: { ahead: number; behind: number }) {
                 {counts.map(({ key, count, icon: Icon }) => (
                     <motion.span key={key} {...BADGE_ANIMATION}>
                         <Badge className="gap-0.5 pr-[1px]" size="sm">
-                            <span className="mt-[1px]">{count}</span>
+                            <span>{count}</span>
                             <Icon className="size-3" />
                         </Badge>
                     </motion.span>
