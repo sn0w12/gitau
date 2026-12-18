@@ -23,14 +23,15 @@ function row(kind: DiffRowKind, content: string): DiffRow {
     return { kind, content };
 }
 
-function fakeBackend(events: DiffEvent[]) {
+function fakeBackend(events: DiffEvent[], requests?: unknown[]) {
     const backend = {
         diff: {
             open: async (
                 _repoId: number,
-                _request: unknown,
+                request: unknown,
                 onEvent: ChannelSink
             ) => {
+                requests?.push(request);
                 queueMicrotask(() => {
                     for (const event of events) onEvent(event);
                 });
@@ -259,6 +260,26 @@ describe("DiffViewer", () => {
 
         act(() => root.unmount());
         container.remove();
+    });
+
+    it("sends the comparison alongside the selected path", async () => {
+        seedSettingsForTests({ diffViewMode: "unified" });
+        const requests: unknown[] = [];
+        const view = renderWith(
+            fakeBackend(streamedEvents, requests),
+            <DiffViewer
+                repoId={1}
+                paths={["src/a.txt"]}
+                comparison="unstaged"
+                dispatch={() => {}}
+            />
+        );
+        await settle();
+
+        expect(requests).toEqual([
+            { comparison: "unstaged", paths: ["src/a.txt"] },
+        ]);
+        view.unmount();
     });
 
     it("names the pending file instead of a blank pane on first open", () => {

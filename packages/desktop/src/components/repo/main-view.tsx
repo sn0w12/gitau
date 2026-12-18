@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Scritto } from "@/components/ui/scritto";
 import { useTabId } from "@/contexts/tab-context";
 import { useTimeOfDay } from "@/hooks/use-time-of-day";
+import type { DiffComparison } from "@/lib/backend/protocol";
 import type {
     ListTab,
     RepoStateAction,
@@ -28,6 +29,12 @@ import { ReadmeView } from "./readme/readme-view";
 function stripChangeSide(changeId: string): string {
     const separator = changeId.indexOf(":");
     return separator === -1 ? changeId : changeId.slice(separator + 1);
+}
+
+function changeComparison(changeId: string): DiffComparison | undefined {
+    if (changeId.startsWith("index:")) return "staged";
+    if (changeId.startsWith("worktree:")) return "unstaged";
+    return undefined;
 }
 
 const STROKE_WIDTH = 0.3;
@@ -133,6 +140,7 @@ function RepoViewBody({
                         ? [stripChangeSide(selectedChangeId)]
                         : undefined
                 }
+                comparison={changeComparison(selectedChangeId)}
                 generation={generation}
                 tabId={tabId}
                 dispatch={dispatch}

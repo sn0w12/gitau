@@ -26,15 +26,30 @@ vi.mock("@/components/repo/issues/issues-view", () => ({
 vi.mock("@/components/repo/pulls/pulls-view", () => ({
     PullRequestsView: () => null,
 }));
+vi.mock("@/components/diff/diff-viewer", () => ({
+    DiffViewer: ({
+        paths,
+        comparison,
+    }: {
+        paths?: string[];
+        comparison?: string;
+    }) => (
+        <div>
+            diff {paths?.join(",")} {comparison ?? "none"}
+        </div>
+    ),
+}));
 
 function renderView({
     view,
     tab,
     selectedCommitId = null,
+    selectedChangeId = null,
 }: {
     view: RepoView;
     tab: RepoTab;
     selectedCommitId?: string | null;
+    selectedChangeId?: string | null;
 }) {
     return render(
         <TabContext.Provider value="tab-1">
@@ -47,7 +62,7 @@ function renderView({
                 issueLabel="none"
                 pullLabel="none"
                 generation={1}
-                selectedChangeId={null}
+                selectedChangeId={selectedChangeId}
                 selectedCommitId={selectedCommitId}
                 selectedStashId={null}
                 historyVisited={tab === "history"}
@@ -85,5 +100,23 @@ describe("MainRepoView", () => {
         });
         expect(screen.getByText("readme")).toBeTruthy();
         expect(screen.queryByText("commit abc123")).toBeNull();
+    });
+
+    it("requests the staged diff for an index change row", () => {
+        renderView({
+            view: "overview",
+            tab: "changes",
+            selectedChangeId: "index:src/a.txt",
+        });
+        expect(screen.getByText("diff src/a.txt staged")).toBeTruthy();
+    });
+
+    it("requests the unstaged diff for a worktree change row", () => {
+        renderView({
+            view: "overview",
+            tab: "changes",
+            selectedChangeId: "worktree:src/a.txt",
+        });
+        expect(screen.getByText("diff src/a.txt unstaged")).toBeTruthy();
     });
 });

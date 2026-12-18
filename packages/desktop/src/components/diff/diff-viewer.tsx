@@ -7,6 +7,7 @@ import { DiffSessionGate } from "@/components/diff/diff-session-gate";
 import { Spinner } from "@/components/ui/spinner";
 import { useDiffViewMode } from "@/hooks/changes/use-diff-view-mode";
 import { useImageDiffViewMode } from "@/hooks/changes/use-image-diff-view-mode";
+import type { DiffComparison, DiffRequest } from "@/lib/backend/protocol";
 import type { DiffSessionState } from "@/lib/backend/streams/diff-session";
 import type { RepoStateAction } from "@/lib/routing/repo-search";
 
@@ -18,24 +19,28 @@ import type { RepoStateAction } from "@/lib/routing/repo-search";
 export function DiffViewer({
     repoId,
     paths,
+    comparison,
     generation,
     tabId,
     dispatch,
 }: {
     repoId: number;
     paths?: string[];
+    comparison?: DiffComparison;
     /** Repository generation; a change re-streams the worktree diff. */
     generation?: number;
     tabId?: string;
     dispatch: React.ActionDispatch<[action: RepoStateAction]>;
 }) {
     const pathList = React.useMemo(() => paths ?? [], [paths]);
-    const request = React.useMemo(
-        () => (pathList.length > 0 ? { paths: [...pathList] } : {}),
+    const request = React.useMemo<DiffRequest>(() => {
+        const next: DiffRequest = {};
+        if (pathList.length > 0) next.paths = [...pathList];
+        if (comparison !== undefined) next.comparison = comparison;
+        return next;
         // Keyed by contents, not identity: callers may pass fresh arrays,
         // and the streaming session keys itself on the serialized request.
-        [pathList]
-    );
+    }, [pathList, comparison]);
     // A generation bump (staged/edited file, commit) re-acquires the session
     // so the worktree diff re-streams instead of lingering on old rows.
     return (
